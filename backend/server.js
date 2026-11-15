@@ -79,6 +79,25 @@ app.put('/clientes/:id', (req, res) => {
     }
 });
 
+// deletar um cliente
+app.delete('/clientes/:id', (req, res) => {
+    const id = Number(req.params.id);
+    const indice = clientes.findIndex(c => c.id === id);
+
+    if(indice !== -1){
+        clientes.splice(indice, 1);
+
+        res.json({
+            mensagem: 'Cliente excluído com sucesso!'
+        });
+        
+    } else {
+        res.status(404).json({
+            mensagem: 'Erro ao excluir cliente.'
+        });
+    }
+});
+
 // inicia o servidor
 app.listen(PORT, () => {
     console.log(`Servidor rodando na porta ${PORT}`);
