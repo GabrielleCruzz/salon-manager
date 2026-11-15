@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f8f5fc">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+    <link rel="stylesheet" href="./auth.css">
+    <script src="./auth.js" defer></script>
+    <title>Acesse sua conta | Beauty Studio</title>
+</head>
+
+<body>
+    <main class="auth-page">
+        <div class="auth-decoration decoration-one" aria-hidden="true"></div>
+        <div class="auth-decoration decoration-two" aria-hidden="true"></div>
+
+        <section class="auth-card" aria-labelledby="auth-title">
+            <div class="auth-intro">
+                <p class="eyebrow">SEU ESPAÇO, SEU CUIDADO</p>
+                <p id="auth-description">Entre para cuidar de cada detalhe do seu studio.</p>
+            </div>
+
+            <div class="auth-tabs" role="tablist" aria-label="Acesso à conta">
+                <button class="auth-tab is-active" id="login-tab" type="button" role="tab" aria-selected="true" aria-controls="login-panel" data-view="login">
+                    Entrar
+                </button>
+                <button class="auth-tab" id="register-tab" type="button" role="tab" aria-selected="false" aria-controls="register-panel" data-view="register" tabindex="-1">
+                    Criar conta
+                </button>
+            </div>
+
+            <form class="auth-form" id="login-panel" aria-labelledby="login-tab">
+                <div class="form-field">
+                    <label for="login-email">E-mail</label>
+                    <div class="input-wrap">
+                        <i class="ti ti-mail input-icon" aria-hidden="true"></i>
+                        <input id="login-email" name="email" type="email" placeholder="voce@seudominio.com" autocomplete="email" required>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <div class="label-row">
+                        <label for="login-password">Senha</label>
+                        <button class="text-button forgot-link" id="forgot-link" type="button">Esqueci minha senha</button>
+                    </div>
+                    <div class="input-wrap">
+                        <i class="ti ti-lock input-icon" aria-hidden="true"></i>
+                        <input id="login-password" name="password" type="password" placeholder="Sua senha" autocomplete="current-password" required>
+                        <button class="password-toggle" type="button" data-password-toggle="login-password" aria-label="Mostrar senha" aria-pressed="false">
+                            <i class="ti ti-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button class="submit-button" type="submit">
+                    Entrar na minha conta <i class="ti ti-arrow-right" aria-hidden="true"></i>
+                </button>
+                <p class="form-feedback" id="login-feedback" role="status" aria-live="polite"></p>
+            </form>
+
+            <form class="auth-form" id="register-panel" aria-labelledby="register-tab" hidden>
+                <div class="form-field">
+                    <label for="company-name">Nome da empresa</label>
+                    <div class="input-wrap">
+                        <i class="ti ti-building-store input-icon" aria-hidden="true"></i>
+                        <input id="company-name" name="company" type="text" placeholder="Nome do seu studio" autocomplete="organization" required>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="register-phone">Telefone</label>
+                    <div class="input-wrap">
+                        <i class="ti ti-phone input-icon" aria-hidden="true"></i>
+                        <input id="register-phone" name="phone" type="tel" inputmode="numeric" placeholder="(11) 99999-9999" autocomplete="tel" maxlength="15" required>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="register-email">E-mail</label>
+                    <div class="input-wrap">
+                        <i class="ti ti-mail input-icon" aria-hidden="true"></i>
+                        <input id="register-email" name="email" type="email" placeholder="voce@seudominio.com" autocomplete="email" required>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="register-password">Senha</label>
+                    <div class="input-wrap">
+                        <i class="ti ti-lock input-icon" aria-hidden="true"></i>
+                        <input id="register-password" name="password" type="password" placeholder="Crie uma senha" autocomplete="new-password" minlength="6" required>
+                        <button class="password-toggle" type="button" data-password-toggle="register-password" aria-label="Mostrar senha" aria-pressed="false">
+                            <i class="ti ti-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="confirm-password">Confirmar senha</label>
+                    <div class="input-wrap">
+                        <i class="ti ti-lock-check input-icon" aria-hidden="true"></i>
+                        <input id="confirm-password" name="confirmPassword" type="password" placeholder="Digite a senha novamente" autocomplete="new-password" required>
+                        <button class="password-toggle" type="button" data-password-toggle="confirm-password" aria-label="Mostrar senha" aria-pressed="false">
+                            <i class="ti ti-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button class="submit-button" type="submit">
+                    Criar minha conta <i class="ti ti-arrow-right" aria-hidden="true"></i>
+                </button>
+                <p class="form-feedback" id="register-feedback" role="status" aria-live="polite"></p>
+            </form>
+
+            <section class="auth-form recovery-panel" id="recovery-panel" hidden>
+                <button class="text-button back-link" id="back-to-login" type="button">
+                    <i class="ti ti-arrow-left" aria-hidden="true"></i> Voltar para entrar
+                </button>
+                <form id="recovery-form">
+                    <div class="form-field">
+                        <label for="recovery-email">E-mail cadastrado</label>
+                        <div class="input-wrap">
+                            <i class="ti ti-mail input-icon" aria-hidden="true"></i>
+                            <input id="recovery-email" name="email" type="email" placeholder="voce@seudominio.com" autocomplete="email" required>
+                        </div>
+                    </div>
+                    <button class="submit-button" type="submit">
+                        Solicitar código <i class="ti ti-arrow-right" aria-hidden="true"></i>
+                    </button>
+                    <p class="form-feedback" id="recovery-feedback" role="status" aria-live="polite"></p>
+                </form>
+            </section>
+        </section>
+    </main>
+</body>
+
+</html>
