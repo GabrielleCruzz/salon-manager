@@ -23,10 +23,6 @@ app.get('/', (req, res) => {
     res.send('Beauty Studio API funcionando!');
 });
 
-app.listen(PORT, () => {
-    console.log(`Servidor rodando na porta ${PORT}`);
-});
-
 // cadastrar cliente
 app.post('/clientes', (req, res) => {
     const novoCliente = {
@@ -57,8 +53,33 @@ app.get('/clientes/:id', (req, res) => {
     }
 });
 
-// lista clientes por nome
+// lista clientes
 app.get('/clientes', (req, res) => {
-    const nomes = clientes.map(cliente => cliente.nome);
-    res.json(nomes);
+    res.json(clientes);
+});
+
+// atualizar cliente
+app.put('/clientes/:id', (req, res) => {
+    const id = Number(req.params.id);
+    const cliente = clientes.find(c => c.id === id);
+
+    if(cliente){
+        cliente.nome = req.body.nome;
+        cliente.telefone = req.body.telefone;
+
+        res.json({
+            mensagem: 'Cliente atualizado com sucesso!',
+            cliente: cliente
+        });
+
+    } else {
+        res.status(404).json({
+            mensagem: 'Erro ao editar cliente.'
+        });
+    }
+});
+
+// inicia o servidor
+app.listen(PORT, () => {
+    console.log(`Servidor rodando na porta ${PORT}`);
 });
