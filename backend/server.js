@@ -27,6 +27,22 @@ app.listen(PORT, () => {
     console.log(`Servidor rodando na porta ${PORT}`);
 });
 
+// cadastrar cliente
+app.post('/clientes', (req, res) => {
+    const novoCliente = {
+        id: clientes.length + 1,
+        nome: req.body.nome,
+        telefone: req.body.telefone
+    };
+
+    clientes.push(novoCliente);
+
+    res.status(201).json({
+        mensagem: 'Cliente cadastrado com sucesso!',
+        cliente: novoCliente
+    });
+});
+
 // buscar cliente
 app.get('/clientes/:id', (req, res) => {
     const id = Number(req.params.id); // por padrão o parâmetro é uma string
