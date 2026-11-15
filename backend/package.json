@@ -1,0 +1,17 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node --watch server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "_comment": "Module para usar import export",
+  "type": "module", 
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
