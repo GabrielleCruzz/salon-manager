@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+    <link rel="stylesheet" href="./css/style.css">
+    <script src="./js/dashboard.js" defer></script>
+    <title>Painel</title>
+</head>
+
+<body>
+    <div id="menu"></div>
+    <main class="painel">
+
+        <header class="header">
+            <div>
+                <p class="nome-page">Painel</p>
+                <p class="data" id="data">Data</p>
+            </div>
+            <div>
+                <button id="abrir-modal">+ Novo Agendamento</button>
+            </div>
+        </header>
+
+        <div class="cards">
+            <div class="card">
+                <div class="dec"></div>
+                <i class="ti ti-calendar-check"></i>
+                <p class="info1">AGENDAMENTOS DE HOJE</p>
+                <p class="info2">8</p>
+            </div>
+            <div class="card">
+                <div class="dec"></div>
+                <i class="ti ti-users"></i>
+                <p class="info1">CLIENTES ATENDIDAS HOJE</p>
+                <p class="info2">4</p>
+            </div>
+            <div class="card">
+                <div class="dec"></div>
+                <i class="ti ti-cash"></i>
+                <p class="info1">FATURAMENTO DO DIA</p>
+                <p class="info2">R$530,00</p>
+            </div>
+            <div class="card">
+                <div class="dec"></div>
+                <i class="ti ti-calendar-user"></i>
+                <p class="info1">CLIENTES DO MÊS</p>
+                <p class="info2">32</p>
+            </div>
+        </div>
+
+        <div class="cards2">
+            <div class="card-agenda">
+                <div class="agenda-header">
+                    <h1>Atendimentos de hoje</h1>
+                    <a href="./pages/schedule.html"><button>Ver agenda</button></a>
+                </div>
+                <div class="lista">
+                    <div class="comp-lista">
+                        <div class="horario">
+                            <p>00:00</p>
+                        </div>
+                        <div class="cliente">
+                            <p>Cliente</p>
+                            <p class="atend">Procedimento &#8226 Profissional</p>
+                        </div>
+                        <div class="status andamento">
+                            <p>Em andamento</p>
+                        </div>
+                    </div>
+                    <div class="comp-lista">
+                        <div class="horario">
+                            <p>00:00</p>
+                        </div>
+                        <div class="cliente">
+                            <p>Cliente</p>
+                            <p class="atend">Procedimento &#8226 Profissional</p>
+                        </div>
+                        <div class="status naoiniciado">
+                            <p>Não iniciado</p>
+                        </div>
+                    </div>
+                    <div class="comp-lista">
+                        <div class="horario">
+                            <p>00:00</p>
+                        </div>
+                        <div class="cliente">
+                            <p>Cliente</p>
+                            <p class="atend">Procedimento &#8226 Profissional</p>
+                        </div>
+                        <div class="status naoiniciado">
+                            <p>Não iniciado</p>
+                        </div>
+                    </div>
+                    <div class="comp-lista">
+                        <div class="horario">
+                            <p>00:00</p>
+                        </div>
+                        <div class="cliente">
+                            <p>Cliente</p>
+                            <p class="atend">Procedimento &#8226 Profissional</p>
+                        </div>
+                        <div class="status  concluido">
+                            <p>Concluído</p>
+                        </div>
+                    </div>
+                    <div class="comp-lista">
+                        <div class="horario">
+                            <p>00:00</p>
+                        </div>
+                        <div class="cliente">
+                            <p>Cliente</p>
+                            <p class="atend">Procedimento &#8226 Profissional</p>
+                        </div>
+                        <div class="status  concluido">
+                            <p>Concluído</p>
+                        </div>
+                    </div>
+                    <div class="comp-lista">
+                        <div class="horario">
+                            <p>00:00</p>
+                        </div>
+                        <div class="cliente">
+                            <p>Cliente</p>
+                            <p class="atend">Procedimento &#8226 Profissional</p>
+                        </div>
+                        <div class="status  concluido">
+                            <p>Concluído</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-financeiro">
+                <div class="financeiro-header">
+                    <h1>Resumo financeiro</h1>
+                </div>
+                <div class="financeiro-grid">
+                    <div class="financeiro-item">
+                        <p class="titulo">Hoje</p>
+                        <h2>R$250,00</h2>
+                    </div>
+                    <div class="financeiro-item">
+                        <p class="titulo">Essa semana</p>
+                        <h2>R$720,00</h2>
+                    </div>
+                    <div class="financeiro-item">
+                        <p class="titulo">Esse mês</p>
+                        <h2>R$5.550,00</h2>
+                    </div>
+                    <div class="financeiro-item">
+                        <p class="titulo">Novas clientes do mês</p>
+                        <h2>+ 8 Clientes</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <div class="overlay" id="overlay-add-cliente">
+        <div class="modal modal-agendamento">
+            <div class="modal-header">
+                <h1>Novo agendamento</h1>
+                <button class="fechar" id="fechar-modal">
+                    <i class="ti ti-x"></i>
+                </button>
+            </div>
+
+            <form class="form-agendamento">
+                <div class="campo">
+                    <label>Cliente</label>
+                    <input type="text" id="cliente-agendamento" placeholder="Nome da cliente">
+                </div>
+
+                <div class="campo">
+                    <div id="lista-procedimentos"></div>
+                    <button type="button" class="btn-adicionar-procedimento" id="adicionar-procedimento">
+                        Adicionar procedimento
+                    </button>
+                </div>
+
+                <div class="linha-form">
+
+                    <div class="campo">
+                        <label>Data</label>
+                        <input type="date" id="data-agendamento">
+                    </div>
+
+                    <div class="campo">
+                        <label>Horário</label>
+                        <input type="time" id="horario-agendamento">
+                    </div>
+
+                </div>
+
+                <div class="campo">
+                    <label>Valor</label>
+                    <input type="text" id="valor-agendamento" inputmode="decimal" placeholder="R$ 0,00">
+                </div>
+
+                <div class="campo">
+                    <label>Observações</label>
+
+                    <textarea id="observacoes-agendamento" rows="4" placeholder="Digite alguma observação..."></textarea>
+                </div>
+
+                <div class="acoes">
+
+                    <button type="button" class="cancelar">
+                        Cancelar
+                    </button>
+
+                    <button type="submit" class="salvar">
+                        Salvar agendamento
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="./js/menu.js"></script>
+</body>
+
+</html>

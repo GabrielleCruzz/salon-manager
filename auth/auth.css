@@ -284,6 +284,12 @@ button {
     outline-offset: 2px;
 }
 
+.btn-login,
+.btn-cadastro{
+    color: white;
+    text-decoration: none;
+}
+
 .form-feedback {
     min-height: 1rem;
     margin: -0.5rem 0 0;

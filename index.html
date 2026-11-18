@@ -1,227 +1,161 @@
 <!DOCTYPE html>
-<html lang="pt-br">
+<html lang="pt-BR">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f8f5fc">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-    <link rel="stylesheet" href="./css/style.css">
-    <script src="./js/dashboard.js" defer></script>
-    <title>Painel</title>
+    <link rel="stylesheet" href="./auth/auth.css">
+    <script src="./auth/auth.js" defer></script>
+    <title>Acesse sua conta</title>
 </head>
 
 <body>
-    <div id="menu"></div>
-    <main class="painel">
+    <main class="auth-page">
+        <div class="auth-decoration decoration-one" aria-hidden="true"></div>
+        <div class="auth-decoration decoration-two" aria-hidden="true"></div>
 
-        <header class="header">
-            <div>
-                <p class="nome-page">Painel</p>
-                <p class="data" id="data">Data</p>
-            </div>
-            <div>
-                <button id="abrir-modal">+ Novo Agendamento</button>
-            </div>
-        </header>
-
-        <div class="cards">
-            <div class="card">
-                <div class="dec"></div>
-                <i class="ti ti-calendar-check"></i>
-                <p class="info1">AGENDAMENTOS DE HOJE</p>
-                <p class="info2">8</p>
-            </div>
-            <div class="card">
-                <div class="dec"></div>
-                <i class="ti ti-users"></i>
-                <p class="info1">CLIENTES ATENDIDAS HOJE</p>
-                <p class="info2">4</p>
-            </div>
-            <div class="card">
-                <div class="dec"></div>
-                <i class="ti ti-cash"></i>
-                <p class="info1">FATURAMENTO DO DIA</p>
-                <p class="info2">R$530,00</p>
-            </div>
-            <div class="card">
-                <div class="dec"></div>
-                <i class="ti ti-calendar-user"></i>
-                <p class="info1">CLIENTES DO MÊS</p>
-                <p class="info2">32</p>
-            </div>
-        </div>
-
-        <div class="cards2">
-            <div class="card-agenda">
-                <div class="agenda-header">
-                    <h1>Atendimentos de hoje</h1>
-                    <a href="./pages/schedule.html"><button>Ver agenda</button></a>
-                </div>
-                <div class="lista">
-                    <div class="comp-lista">
-                        <div class="horario">
-                            <p>00:00</p>
-                        </div>
-                        <div class="cliente">
-                            <p>Cliente</p>
-                            <p class="atend">Procedimento &#8226 Profissional</p>
-                        </div>
-                        <div class="status andamento">
-                            <p>Em andamento</p>
-                        </div>
-                    </div>
-                    <div class="comp-lista">
-                        <div class="horario">
-                            <p>00:00</p>
-                        </div>
-                        <div class="cliente">
-                            <p>Cliente</p>
-                            <p class="atend">Procedimento &#8226 Profissional</p>
-                        </div>
-                        <div class="status naoiniciado">
-                            <p>Não iniciado</p>
-                        </div>
-                    </div>
-                    <div class="comp-lista">
-                        <div class="horario">
-                            <p>00:00</p>
-                        </div>
-                        <div class="cliente">
-                            <p>Cliente</p>
-                            <p class="atend">Procedimento &#8226 Profissional</p>
-                        </div>
-                        <div class="status naoiniciado">
-                            <p>Não iniciado</p>
-                        </div>
-                    </div>
-                    <div class="comp-lista">
-                        <div class="horario">
-                            <p>00:00</p>
-                        </div>
-                        <div class="cliente">
-                            <p>Cliente</p>
-                            <p class="atend">Procedimento &#8226 Profissional</p>
-                        </div>
-                        <div class="status  concluido">
-                            <p>Concluído</p>
-                        </div>
-                    </div>
-                    <div class="comp-lista">
-                        <div class="horario">
-                            <p>00:00</p>
-                        </div>
-                        <div class="cliente">
-                            <p>Cliente</p>
-                            <p class="atend">Procedimento &#8226 Profissional</p>
-                        </div>
-                        <div class="status  concluido">
-                            <p>Concluído</p>
-                        </div>
-                    </div>
-                    <div class="comp-lista">
-                        <div class="horario">
-                            <p>00:00</p>
-                        </div>
-                        <div class="cliente">
-                            <p>Cliente</p>
-                            <p class="atend">Procedimento &#8226 Profissional</p>
-                        </div>
-                        <div class="status  concluido">
-                            <p>Concluído</p>
-                        </div>
-                    </div>
-                </div>
+        <section class="auth-card" aria-labelledby="auth-title">
+            <div class="auth-intro">
+                <p class="eyebrow">SEU ESPAÇO, SEU CUIDADO</p>
+                <p id="auth-description">Entre para cuidar de cada detalhe do seu studio.</p>
             </div>
 
-            <div class="card-financeiro">
-                <div class="financeiro-header">
-                    <h1>Resumo financeiro</h1>
-                </div>
-                <div class="financeiro-grid">
-                    <div class="financeiro-item">
-                        <p class="titulo">Hoje</p>
-                        <h2>R$250,00</h2>
-                    </div>
-                    <div class="financeiro-item">
-                        <p class="titulo">Essa semana</p>
-                        <h2>R$720,00</h2>
-                    </div>
-                    <div class="financeiro-item">
-                        <p class="titulo">Esse mês</p>
-                        <h2>R$5.550,00</h2>
-                    </div>
-                    <div class="financeiro-item">
-                        <p class="titulo">Novas clientes do mês</p>
-                        <h2>+ 8 Clientes</h2>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-    </main>
-
-    <div class="overlay" id="overlay-add-cliente">
-        <div class="modal modal-agendamento">
-            <div class="modal-header">
-                <h1>Novo agendamento</h1>
-                <button class="fechar" id="fechar-modal">
-                    <i class="ti ti-x"></i>
+            <div class="auth-tabs" role="tablist" aria-label="Acesso à conta">
+                <button class="auth-tab is-active" id="login-tab" type="button" role="tab" aria-selected="true"
+                    aria-controls="login-panel" data-view="login">
+                    Entrar
+                </button>
+                <button class="auth-tab" id="register-tab" type="button" role="tab" aria-selected="false"
+                    aria-controls="register-panel" data-view="register" tabindex="-1">
+                    Criar conta
                 </button>
             </div>
 
-            <form class="form-agendamento">
-                <div class="campo">
-                    <label>Cliente</label>
-                    <input type="text" id="cliente-agendamento" placeholder="Nome da cliente">
-                </div>
-
-                <div class="campo">
-                    <div id="lista-procedimentos"></div>
-                    <button type="button" class="btn-adicionar-procedimento" id="adicionar-procedimento">
-                        Adicionar procedimento
-                    </button>
-                </div>
-
-                <div class="linha-form">
-
-                    <div class="campo">
-                        <label>Data</label>
-                        <input type="date" id="data-agendamento">
+            <form class="auth-form" id="login-panel" aria-labelledby="login-tab">
+                <div class="form-field">
+                    <label for="login-email">E-mail</label>
+                    <div class="input-wrap">
+                        <i class="ti ti-mail input-icon" aria-hidden="true"></i>
+                        <input id="login-email" name="email" type="email" placeholder="voce@seudominio.com"
+                            autocomplete="email" required>
                     </div>
+                </div>
 
-                    <div class="campo">
-                        <label>Horário</label>
-                        <input type="time" id="horario-agendamento">
+                <div class="form-field">
+                    <div class="label-row">
+                        <label for="login-password">Senha</label>
+                        <button class="text-button forgot-link" id="forgot-link" type="button">Esqueci minha
+                            senha</button>
                     </div>
-
+                    <div class="input-wrap">
+                        <i class="ti ti-lock input-icon" aria-hidden="true"></i>
+                        <input id="login-password" name="password" type="password" placeholder="Sua senha"
+                            autocomplete="current-password" required>
+                        <button class="password-toggle" type="button" data-password-toggle="login-password"
+                            aria-label="Mostrar senha" aria-pressed="false">
+                            <i class="ti ti-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
 
-                <div class="campo">
-                    <label>Valor</label>
-                    <input type="text" id="valor-agendamento" inputmode="decimal" placeholder="R$ 0,00">
-                </div>
-
-                <div class="campo">
-                    <label>Observações</label>
-
-                    <textarea id="observacoes-agendamento" rows="4" placeholder="Digite alguma observação..."></textarea>
-                </div>
-
-                <div class="acoes">
-
-                    <button type="button" class="cancelar">
-                        Cancelar
-                    </button>
-
-                    <button type="submit" class="salvar">
-                        Salvar agendamento
-                    </button>
-                </div>
+                <button class="submit-button" type="submit">
+                    <a class="btn-login" href="painel.html">
+                        Entrar na minha conta <i class="ti ti-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </button>
+                <p class="form-feedback" id="login-feedback" role="status" aria-live="polite"></p>
             </form>
-        </div>
-    </div>
 
-    <script src="./js/menu.js"></script>
+            <form class="auth-form" id="register-panel" aria-labelledby="register-tab" hidden>
+                <div class="form-field">
+                    <label for="company-name">Nome da empresa</label>
+                    <div class="input-wrap">
+                        <i class="ti ti-building-store input-icon" aria-hidden="true"></i>
+                        <input id="company-name" name="company" type="text" placeholder="Nome"
+                            autocomplete="organization" required>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="register-phone">Telefone</label>
+                    <div class="input-wrap">
+                        <i class="ti ti-phone input-icon" aria-hidden="true"></i>
+                        <input id="register-phone" name="phone" type="tel" inputmode="numeric"
+                            placeholder="(11) 99999-9999" autocomplete="tel" maxlength="15" required>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="register-email">E-mail</label>
+                    <div class="input-wrap">
+                        <i class="ti ti-mail input-icon" aria-hidden="true"></i>
+                        <input id="register-email" name="email" type="email" placeholder="voce@seudominio.com"
+                            autocomplete="email" required>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="register-password">Senha</label>
+                    <div class="input-wrap">
+                        <i class="ti ti-lock input-icon" aria-hidden="true"></i>
+                        <input id="register-password" name="password" type="password" placeholder="Crie uma senha"
+                            autocomplete="new-password" minlength="6" required>
+                        <button class="password-toggle" type="button" data-password-toggle="register-password"
+                            aria-label="Mostrar senha" aria-pressed="false">
+                            <i class="ti ti-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="confirm-password">Confirmar senha</label>
+                    <div class="input-wrap">
+                        <i class="ti ti-lock-check input-icon" aria-hidden="true"></i>
+                        <input id="confirm-password" name="confirmPassword" type="password"
+                            placeholder="Digite a senha novamente" autocomplete="new-password" required>
+                        <button class="password-toggle" type="button" data-password-toggle="confirm-password"
+                            aria-label="Mostrar senha" aria-pressed="false">
+                            <i class="ti ti-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button class="submit-button" type="submit">
+                    <a class="btn-cadastro" href="index.html">
+                        Criar minha conta <i class="ti ti-arrow-right" aria-hidden="true"></i>
+                    </a>
+                </button>
+                <p class="form-feedback" id="register-feedback" role="status" aria-live="polite"></p>
+            </form>
+
+            <section class="auth-form recovery-panel" id="recovery-panel" hidden>
+                <button class="text-button back-link" id="back-to-login" type="button">
+                    <i class="ti ti-arrow-left" aria-hidden="true"></i> Voltar para entrar
+                </button>
+                <form id="recovery-form">
+                    <div class="form-field">
+                        <label for="recovery-email">E-mail cadastrado</label>
+                        <div class="input-wrap">
+                            <i class="ti ti-mail input-icon" aria-hidden="true"></i>
+                            <input id="recovery-email" name="email" type="email" placeholder="voce@seudominio.com"
+                                autocomplete="email" required>
+                        </div>
+                    </div>
+                    <button class="submit-button" type="submit">
+                        Solicitar código <i class="ti ti-arrow-right" aria-hidden="true"></i>
+                    </button>
+                    <p class="form-feedback" id="recovery-feedback" role="status" aria-live="polite"></p>
+                </form>
+            </section>
+        </section>
+    </main>
 </body>
 
 </html>
