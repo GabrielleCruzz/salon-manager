@@ -1,3 +1,4 @@
+import 'dotenv/config'; // Carrega as variáveis que estão no arquivo .env
 import express from 'express';
 import clientsRoutes from './routes/clients.js';
 import usersRoutes from './routes/users.js';
