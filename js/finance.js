@@ -124,7 +124,7 @@
     const registrosGraficosDemo = criarDadosDemonstrativos();
     let registros;
     try {
-        const registrosSalvos = window.beautyStudioReports.lerAgendamentos();
+        const registrosSalvos = window.salonReports.lerAgendamentos();
         registros = registrosSalvos === null ? registrosGraficosDemo : registrosSalvos;
     } catch (erro) {
         registros = registrosGraficosDemo;
@@ -149,7 +149,7 @@
     });
 
     function resumirPeriodo(inicio, fim) {
-        return window.beautyStudioReports.resumir(registros, inicio, fim);
+        return window.salonReports.resumir(registros, inicio, fim);
     }
 
     function criarCelulaProfissional(nome) {
@@ -175,7 +175,7 @@
             0
         );
         const totalAtendimentos = periodo.inicio && periodo.fim
-            ? window.beautyStudioReports.totalAtendimentos(registros, periodo.inicio, periodo.fim)
+            ? window.salonReports.totalAtendimentos(registros, periodo.inicio, periodo.fim)
             : 0;
         const rotulo = rotuloPeriodo();
 
@@ -243,14 +243,14 @@
             const inicio = `${ano}-${String(mes + 1).padStart(2, "0")}-01`;
             const fim = dataIso(new Date(ano, mes + 1, 0));
             if (tipo === "atendimentos") {
-                return window.beautyStudioReports.totalAtendimentos(
+                return window.salonReports.totalAtendimentos(
                     registrosGraficosDemo,
                     inicio,
                     fim
                 );
             }
 
-            const resumo = window.beautyStudioReports.resumir(
+            const resumo = window.salonReports.resumir(
                 registrosGraficosDemo,
                 inicio,
                 fim

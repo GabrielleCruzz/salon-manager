@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken'; // Biblioteca para gerar e validar tokens de autenticação
 
 const router = Router();
 

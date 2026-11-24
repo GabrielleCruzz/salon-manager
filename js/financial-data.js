@@ -1,9 +1,22 @@
 (() => {
-    const chaveAgendamentos = "beautyStudio.appointments.v1";
+    const chaveAgendamentos = "salonManager.appointments.v1";
+    const chaveAgendamentosLegada = "beautyStudio.appointments.v1";
     const profissionais = ["Val", "Anny"];
 
+    function lerDadosAgendamentos() {
+        let dados = localStorage.getItem(chaveAgendamentos);
+        if (dados === null) {
+            dados = localStorage.getItem(chaveAgendamentosLegada);
+            if (dados !== null) {
+                localStorage.setItem(chaveAgendamentos, dados);
+                localStorage.removeItem(chaveAgendamentosLegada);
+            }
+        }
+        return dados;
+    }
+
     function lerAgendamentos() {
-        const dados = localStorage.getItem(chaveAgendamentos);
+        const dados = lerDadosAgendamentos();
         if (dados === null) return null;
 
         const registros = JSON.parse(dados);
@@ -83,5 +96,5 @@
         ).length;
     }
 
-    window.beautyStudioReports = { lerAgendamentos, resumir, totalAtendimentos };
+    window.salonReports = { lerAgendamentos, resumir, totalAtendimentos };
 })();

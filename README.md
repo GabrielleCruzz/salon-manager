@@ -1,19 +1,19 @@
-Beauty Studio System
+Salon manager
 
-Sistema de gerenciamento desenvolvido para auxiliar studios de beleza na organização e controle de suas atividades internas.
+Sistema de gerenciamento desenvolvido para auxiliar salões de beleza na organização e controle de suas atividades internas.
 
 O projeto tem como objetivo centralizar informações de agendamentos, clientes e controle financeiro, proporcionando uma gestão mais prática e organizada.
 
 Objetivo:
 
-Desenvolver uma solução para facilitar o gerenciamento diário de um studio de beleza, centralizando suas principais informações em um único sistema.
+Desenvolver uma solução para facilitar o gerenciamento diário de um salão de beleza, centralizando suas principais informações em um único sistema.
 
 Funcionalidades:
 
 - Gerenciamento de agendamentos
 - Cadastro e gerenciamento de clientes
 - Controle financeiro
-- Organização das informações do studio
+- Organização das informações do salão
 
 Tecnologias utilizadas:
 

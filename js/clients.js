@@ -1,10 +1,18 @@
 (() => {
-    const storageKey = "beautyStudio.clients.v1";
+    const storageKey = "salonManager.clients.v1";
+    const legacyStorageKey = "beautyStudio.clients.v1";
     const list = document.getElementById("lista-clientes");
     const detailForm = document.getElementById("form-detalhes-cliente");
 
     function lerClientes() {
-        const dados = localStorage.getItem(storageKey);
+        let dados = localStorage.getItem(storageKey);
+        if (dados === null) {
+            dados = localStorage.getItem(legacyStorageKey);
+            if (dados !== null) {
+                localStorage.setItem(storageKey, dados);
+                localStorage.removeItem(legacyStorageKey);
+            }
+        }
         const clientes = dados ? JSON.parse(dados) : [];
         if (!Array.isArray(clientes) || clientes.some(cliente =>
             !cliente

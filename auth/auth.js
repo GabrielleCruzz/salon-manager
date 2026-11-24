@@ -17,8 +17,8 @@ function showView(view) {
     authDescription.textContent = isRecovery
         ? "Recupere o acesso à sua conta"
         : isRegister
-            ? "Comece a organizar seu studio em um só lugar."
-            : "Entre para cuidar de cada detalhe do seu studio.";
+            ? "Comece a organizar seu salão em um só lugar."
+            : "Entre para cuidar de cada detalhe do seu salão.";
 
     authTabs.forEach((tab) => {
         const isActive = tab.dataset.view === view;

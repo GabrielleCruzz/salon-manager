@@ -14,7 +14,7 @@ const PORT = 3000;
 app.use(clientsRoutes);
 
 app.get('/', (req, res) => {
-    res.send('Beauty Studio API funcionando!');
+    res.send('API funcionando!');
 });
 
 // inicia o servidor

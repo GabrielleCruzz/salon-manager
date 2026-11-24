@@ -6,7 +6,8 @@
     const seletorDataAgenda = document.getElementById("data-selecionada");
     const dataAgendaTexto = document.getElementById("data");
     const agendaVazia = document.getElementById("agenda-vazia");
-    const chaveAgendamentos = "beautyStudio.appointments.v1";
+    const chaveAgendamentos = "salonManager.appointments.v1";
+    const chaveAgendamentosLegada = "beautyStudio.appointments.v1";
     let dataSelecionada = dataLocalAtual();
     let agendamentoAtual = null;
     let agendamentos = [];
@@ -98,7 +99,14 @@
     }
 
     function lerAgendamentos() {
-        const dados = localStorage.getItem(chaveAgendamentos);
+        let dados = localStorage.getItem(chaveAgendamentos);
+        if (dados === null) {
+            dados = localStorage.getItem(chaveAgendamentosLegada);
+            if (dados !== null) {
+                localStorage.setItem(chaveAgendamentos, dados);
+                localStorage.removeItem(chaveAgendamentosLegada);
+            }
+        }
         if (dados === null) {
             const registrosIniciais = Array.from(agenda.querySelectorAll(".linha-agenda"))
                 .filter(linha => linha.querySelector(".linha-cliente"))
