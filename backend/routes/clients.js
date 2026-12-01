@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import autenticar from '../middleware/autenticar.js'; // importa a função que valida os tokens de acesso
 
 const router = Router();
 
@@ -17,7 +18,7 @@ const clientes = [
 ];
 
 // cadastrar cliente
-router.post('/clientes', (req, res) => {
+router.post('/clientes', autenticar, (req, res) => {
     const novoCliente = {
         id: clientes.length + 1,
         nome: req.body.nome,
@@ -33,7 +34,7 @@ router.post('/clientes', (req, res) => {
 });
 
 // buscar cliente
-router.get('/clientes/:id', (req, res) => {
+router.get('/clientes/:id', autenticar, (req, res) => { // "autenticar" é a função que valida o token de acesso
     const id = Number(req.params.id); // por padrão o parâmetro é uma string
     const cliente = clientes.find(c => c.id === id);
 
@@ -47,12 +48,12 @@ router.get('/clientes/:id', (req, res) => {
 });
 
 // lista clientes
-router.get('/clientes', (req, res) => {
+router.get('/clientes', autenticar, (req, res) => {
     res.json(clientes);
 });
 
 // atualizar cliente
-router.put('/clientes/:id', (req, res) => {
+router.put('/clientes/:id', autenticar, (req, res) => {
     const id = Number(req.params.id);
     const cliente = clientes.find(c => c.id === id);
 
@@ -73,7 +74,7 @@ router.put('/clientes/:id', (req, res) => {
 });
 
 // deletar um cliente
-router.delete('/clientes/:id', (req, res) => {
+router.delete('/clientes/:id', autenticar, (req, res) => {
     const id = Number(req.params.id);
     const indice = clientes.findIndex(c => c.id === id);
 
