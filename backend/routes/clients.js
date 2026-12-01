@@ -102,20 +102,26 @@ router.put('/clientes/:id', autenticar, (req, res) => {
 // deletar um cliente
 router.delete('/clientes/:id', autenticar, (req, res) => {
     const id = Number(req.params.id);
-    const indice = clientes.findIndex(c => c.id === id);
-
-    if(indice !== -1){
-        clientes.splice(indice, 1);
-
-        res.json({
-            mensagem: 'Cliente excluído com sucesso!'
-        });
-
-    } else {
-        res.status(404).json({
-            mensagem: 'Erro ao excluir cliente.'
+    const idValido = Number.isInteger(id);
+    if (!idValido || id <= 0) {
+        return res.status(400).json({
+            mensagem: 'ID do cliente inválido.'
         });
     }
+
+    const indice = clientes.findIndex(c => c.id === id);
+
+    if(indice === -1){
+        return res.status(404).json({
+            mensagem: 'Cliente não encontrado.'
+        });
+    }
+
+    clientes.splice(indice, 1);
+
+    res.json({
+        mensagem: 'Cliente excluído com sucesso!'
+    });
 });
 
 export default router;
