@@ -19,10 +19,24 @@ const clientes = [
 
 // cadastrar cliente
 router.post('/clientes', autenticar, (req, res) => {
+    const { nome, telefone } = req.body;
+
+    // verificar se os campos foram preenchidos corretamente
+    if (
+        typeof nome !== 'string' ||
+        typeof telefone !== 'string' ||
+        !nome.trim() ||
+        !telefone.trim()
+    ) {
+        return res.status(400).json({
+            mensagem: 'Nome e telefone são obrigatórios.'
+        });
+    }
+
     const novoCliente = {
         id: clientes.length + 1,
-        nome: req.body.nome,
-        telefone: req.body.telefone
+        nome: nome.trim(),
+        telefone: telefone.trim()
     };
 
     clientes.push(novoCliente);
@@ -57,20 +71,32 @@ router.put('/clientes/:id', autenticar, (req, res) => {
     const id = Number(req.params.id);
     const cliente = clientes.find(c => c.id === id);
 
-    if(cliente){
-        cliente.nome = req.body.nome;
-        cliente.telefone = req.body.telefone;
-
-        res.json({
-            mensagem: 'Cliente atualizado com sucesso!',
-            cliente: cliente
-        });
-
-    } else {
-        res.status(404).json({
+    if (!cliente) {
+        return res.status(404).json({
             mensagem: 'Erro ao editar cliente.'
         });
     }
+
+    const { nome, telefone } = req.body;
+
+    if (
+        typeof nome !== 'string' ||
+        typeof telefone !== 'string' ||
+        !nome.trim() ||
+        !telefone.trim()
+    ) {
+        return res.status(400).json({
+            mensagem: 'Nome e telefone são obrigatórios.'
+        });
+    }
+
+    cliente.nome = nome.trim();
+    cliente.telefone = telefone.trim();
+
+    res.json({
+        mensagem: 'Cliente atualizado com sucesso!',
+        cliente
+    });
 });
 
 // deletar um cliente
