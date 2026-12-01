@@ -50,13 +50,21 @@ router.post('/clientes', autenticar, (req, res) => {
 // buscar cliente
 router.get('/clientes/:id', autenticar, (req, res) => { // "autenticar" é a função que valida o token de acesso
     const id = Number(req.params.id); // por padrão o parâmetro é uma string
+
+    const idValido = Number.isInteger(id);
+    if (!idValido || id <= 0) {
+        return res.status(400).json({
+            mensagem: 'ID do cliente inválido.'
+        });
+    }
+
     const cliente = clientes.find(c => c.id === id);
 
     if(cliente){
         res.json(cliente);
     } else {
         res.status(404).json({
-            mensagem: "Erro: Cliente não cadastrado"
+            mensagem: "Erro: Cliente não encontrado"
         });
     }
 });
@@ -69,11 +77,18 @@ router.get('/clientes', autenticar, (req, res) => {
 // atualizar cliente
 router.put('/clientes/:id', autenticar, (req, res) => {
     const id = Number(req.params.id);
+
+    const idValido = Number.isInteger(id);
+    if (!idValido || id <= 0) {
+        return res.status(400).json({
+            mensagem: 'ID do cliente inválido.'
+        });
+    }
     const cliente = clientes.find(c => c.id === id);
 
     if (!cliente) {
         return res.status(404).json({
-            mensagem: 'Erro ao editar cliente.'
+            mensagem: 'Cliente não encontrado.'
         });
     }
 
