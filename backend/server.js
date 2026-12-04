@@ -3,8 +3,14 @@ import express from 'express';
 import clientsRoutes from './routes/clients.js';
 import usersRoutes from './routes/users.js';
 import conexao from './config/db.js';
+import cors from 'cors'; 
 
 const app = express();
+
+// Permite que o frontend acesse o backend mesmo estando em outra porta.
+app.use(cors({
+    origin: 'http://127.0.0.1:5500'
+}));
 
 // registra as rotas
 app.use(express.json());

@@ -352,3 +352,11 @@ button {
         transition-duration: 0.01ms !important;
     }
 }
+
+.field-error {
+    display: block;
+    color: #c0394b;
+    font-size: 0.75rem;
+    margin-top: 5px;
+    line-height: 1.4;
+}

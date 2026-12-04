@@ -5,6 +5,8 @@ const recoveryPanel = document.querySelector("#recovery-panel");
 const authDescription = document.querySelector("#auth-description");
 const confirmPassword = document.querySelector("#confirm-password");
 const registerPassword = document.querySelector("#register-password");
+const passwordError = document.querySelector("#password-error");
+const confirmPasswordError = document.querySelector("#confirm-password-error");
 
 function showView(view) {
     const isRecovery = view === "recovery";
@@ -60,13 +62,28 @@ document.querySelectorAll("[data-password-toggle]").forEach((button) => {
     });
 });
 
-function validatePasswordMatch() {
-    confirmPassword.setCustomValidity(
-        confirmPassword.value && confirmPassword.value !== registerPassword.value
-            ? "As senhas não coincidem."
-            : ""
-    );
+function validatePassword() {
+    if (registerPassword.value.length < 6) {
+        passwordError.textContent = "A senha deve ter pelo menos 6 caracteres.";
+    } else {
+        passwordError.textContent = "";
+    }
 }
+
+function validatePasswordMatch() {
+    if (confirmPassword.value && confirmPassword.value !== registerPassword.value) { // se tiver algo escrito no campo e for diferente do primeiro campo de senha
+        confirmPasswordError.textContent = "As senhas não coincidem.";
+    } else {
+        confirmPasswordError.textContent = "";
+    }
+}
+// Verifica a senha e a confirmação sempre que algum dos campos é alterado.
+registerPassword.addEventListener("input", () => {
+    validatePassword();
+    validatePasswordMatch();
+});
+
+confirmPassword.addEventListener("input", validatePasswordMatch);
 
 function formatPhoneNumber(value) {
     const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -98,4 +115,46 @@ phoneInput.addEventListener("input", () => {
     }
 
     phoneInput.setSelectionRange(cursorPosition, cursorPosition);
+});
+
+registerPanel.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const nome = document.querySelector("#company-name").value;
+    const telefone = phoneInput.value;
+    const email = document.querySelector("#register-email").value;
+    const senha = registerPassword.value;
+    const confirmarSenha = confirmPassword.value;
+
+    const feedback = document.querySelector("#register-feedback");
+
+    feedback.textContent = "Cadastrando conta...";
+
+    try {
+        const resposta = await fetch("http://localhost:3000/usuarios", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                nome,
+                telefone,
+                email,
+                senha,
+                confirmarSenha
+            })
+        });
+
+        const dados = await resposta.json();
+
+        feedback.textContent = dados.mensagem;
+
+        if (resposta.ok) {
+            registerPanel.reset();
+        }
+
+    } catch (erro) {
+        console.error("Erro ao cadastrar:", erro);
+        feedback.textContent = "Não foi possível conectar ao servidor.";
+    }
 });

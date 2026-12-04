@@ -66,9 +66,8 @@
                 </div>
 
                 <button class="submit-button" type="submit">
-                    <a class="btn-login" href="painel.html">
-                        Entrar na minha conta <i class="ti ti-arrow-right" aria-hidden="true"></i>
-                    </a>
+                    Entrar na minha conta
+                    <i class="ti ti-arrow-right" aria-hidden="true"></i>
                 </button>
                 <p class="form-feedback" id="login-feedback" role="status" aria-live="polite"></p>
             </form>
@@ -106,13 +105,15 @@
                     <div class="input-wrap">
                         <i class="ti ti-lock input-icon" aria-hidden="true"></i>
                         <input id="register-password" name="password" type="password" placeholder="Crie uma senha"
-                            autocomplete="new-password" minlength="6" required>
+                            autocomplete="new-password" required>
                         <button class="password-toggle" type="button" data-password-toggle="register-password"
                             aria-label="Mostrar senha" aria-pressed="false">
                             <i class="ti ti-eye" aria-hidden="true"></i>
                         </button>
                     </div>
+                    <small class="field-error" id="password-error"></small>
                 </div>
+
 
                 <div class="form-field">
                     <label for="confirm-password">Confirmar senha</label>
@@ -125,12 +126,13 @@
                             <i class="ti ti-eye" aria-hidden="true"></i>
                         </button>
                     </div>
+                    <small class="field-error" id="confirm-password-error"></small>
                 </div>
 
+
                 <button class="submit-button" type="submit">
-                    <a class="btn-cadastro" href="index.html">
-                        Criar minha conta <i class="ti ti-arrow-right" aria-hidden="true"></i>
-                    </a>
+                    Criar minha conta 
+                    <i class="ti ti-arrow-right" aria-hidden="true"></i>
                 </button>
                 <p class="form-feedback" id="register-feedback" role="status" aria-live="polite"></p>
             </form>
