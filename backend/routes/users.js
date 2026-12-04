@@ -2,6 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken'; // Biblioteca para gerar e validar tokens de autenticação
 import conexao from '../config/db.js'; // Conexão com o banco de dados
+import autenticar from '../middleware/autenticar.js';
 
 const router = Router();
 
@@ -100,6 +101,13 @@ router.post('/login', async (req, res) => {
             mensagem: 'Erro interno ao fazer login.'
         });
     }
+});
+
+// verificar se o token ainda é válido
+router.get('/verificar-token', autenticar, (req, res) => {
+    return res.status(200).json({
+        mensagem: 'Token válido.'
+    });
 });
 
 export default router;

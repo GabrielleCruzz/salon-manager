@@ -158,3 +158,42 @@ registerPanel.addEventListener("submit", async (event) => {
         feedback.textContent = "Não foi possível conectar ao servidor.";
     }
 });
+
+// Fazer login
+loginPanel.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const email = document.querySelector("#login-email").value;
+    const senha = document.querySelector("#login-password").value;
+    const feedback = document.querySelector("#login-feedback");
+
+    feedback.textContent = "Verificando seus dados...";
+
+    try {
+        const resposta = await fetch("http://localhost:3000/login", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                email,
+                senha
+            })
+        });
+
+        const dados = await resposta.json();
+
+        if (!resposta.ok) {
+            feedback.textContent = dados.mensagem;
+            return;
+        }
+
+        localStorage.setItem("salonManager.token.v1", dados.token);
+
+        window.location.href = "painel.html";
+
+    } catch (erro) {
+        console.error("Erro ao fazer login:", erro);
+        feedback.textContent = "Não foi possível conectar ao servidor.";
+    }
+});
