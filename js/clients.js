@@ -166,8 +166,36 @@
     if (!detailForm) return;
 
     const clienteId = new URLSearchParams(window.location.search).get("id");
-    const cliente = clientes.find(item => item.id === clienteId);
     const detalhes = document.getElementById("detalhes-cliente");
+
+    let cliente;
+
+    try {
+        const token = localStorage.getItem("salonManager.token.v1");
+
+        const resposta = await fetch(`http://localhost:3000/clientes/${encodeURIComponent(clienteId)}`, { // encodeURIComponent codificar o ID para evitar problemas com caracteres especiais na URL
+            method: "GET",
+            headers: {
+                "Authorization": `Bearer ${token}`
+            }
+        });
+
+        if (resposta.status === 401) {
+            localStorage.removeItem("salonManager.token.v1");
+            window.location.href = "index.html";
+            return;
+        }
+
+        if (!resposta.ok) {
+            throw new Error("Erro ao buscar cliente.");
+        }
+
+        cliente = await resposta.json();
+
+    } catch (erro) {
+        console.error("Erro ao carregar detalhes do cliente:", erro);
+        return;
+    }
 
     if (!cliente) return;
 
@@ -176,12 +204,12 @@
     document.getElementById("titulo-cliente").textContent = cliente.nome;
     const nome = document.getElementById("detalhe-nome");
     const telefone = document.getElementById("detalhe-telefone");
-    const observacoes = document.getElementById("detalhe-observacoes");
+    const observacao = document.getElementById("detalhe-observacoes");
 
     function preencherFormulario() {
         nome.value = cliente.nome;
         telefone.value = cliente.telefone;
-        observacoes.value = cliente.observacoes;
+        observacao.value = cliente.observacao || "Nenhuma observação registrada.";
     }
 
     preencherFormulario();

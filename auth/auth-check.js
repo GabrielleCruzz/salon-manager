@@ -8,6 +8,14 @@ if (!token) {
     verificarAcesso();
 }
 
+// Decodifica os dados do token JWT
+function decodificarToken(token) {
+    const partePayload = token.split('.')[1];
+    const payload = JSON.parse(atob(partePayload));
+
+    return payload;
+}
+
 // Confirma com o backend se o token ainda é válido
 async function verificarAcesso() {
     document.body.style.display = "none";
@@ -25,6 +33,14 @@ async function verificarAcesso() {
             window.location.href = "index.html";
             return;
         }
+
+        const payload = decodificarToken(token);
+        const tempoRestante = payload.exp * 1000 - Date.now();
+
+        setTimeout(() => {
+            localStorage.removeItem("salonManager.token.v1");
+            window.location.href = "../index.html";
+        }, tempoRestante);
 
         // Libera a visualização do painel
         document.body.style.display = "block";

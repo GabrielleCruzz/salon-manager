@@ -86,7 +86,7 @@ router.post('/login', async (req, res) => {
         const token = jwt.sign(
             { id_salao: usuario.id_salao }, // dados que serão armazenados no token
             process.env.JWT_SECRET_KEY, // chave secreta usada para assinar o token
-            { expiresIn: '1h' } // define o tempo de validade do token
+            { expiresIn: '12h' } // define o tempo de validade do token
         );
 
         // retorna para o front-end uma resposta de sucesso com o token de autenticação
