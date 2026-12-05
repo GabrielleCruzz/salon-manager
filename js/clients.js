@@ -16,8 +16,20 @@
 
     function formatarTelefone(campo) {
         let valor = campo.value.replace(/\D/g, "").slice(0, 11);
-        valor = valor.replace(/^(\d{2})(\d)/, "($1) $2");
-        valor = valor.replace(/(\d{5})(\d)/, "$1-$2");
+
+        if (valor.length > 2) {
+            const ddd = valor.slice(0, 2);
+            const numero = valor.slice(2);
+
+            if (numero.length > 8) {
+                valor = `(${ddd}) ${numero.slice(0, 5)}-${numero.slice(5)}`;
+            } else if (numero.length > 4) {
+                valor = `(${ddd}) ${numero.slice(0, 4)}-${numero.slice(4)}`;
+            } else {
+                valor = `(${ddd}) ${numero}`;
+            }
+        }
+
         campo.value = valor;
     }
 
@@ -205,12 +217,70 @@
     const nome = document.getElementById("detalhe-nome");
     const telefone = document.getElementById("detalhe-telefone");
     const observacao = document.getElementById("detalhe-observacoes");
+    const btnSalvar = document.querySelector(".btn-salvar-alteracoes");
+    const formDetalhes = document.getElementById("form-detalhes-cliente");
+    
+    // verifica se algum campo das informações do cliente é alterado
+    function verificarAlteracoes(){
+        if (cliente.nome !== nome.value || 
+            cliente.telefone !== telefone.value || 
+            (cliente.observacao || '') !== observacao.value){
+                btnSalvar.classList.remove('inativo');
+                btnSalvar.disabled = false;
+        } else {
+            btnSalvar.classList.add('inativo');
+            btnSalvar.disabled = true;
+        }
+    }
+
+    // compara sempre que algo é alterado nos campos
+    nome.addEventListener('input', verificarAlteracoes);
+    telefone.addEventListener('input', () => {
+        formatarTelefone(telefone);
+        verificarAlteracoes();
+    });
+    observacao.addEventListener('input', verificarAlteracoes);
+    
+
+    formDetalhes.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        const dadosAtualizados = {
+            nome: nome.value,
+            telefone: telefone.value,
+            observacao: observacao.value || ''
+        }
+
+        const resposta = await fetch(`http://localhost:3000/clientes/${cliente.id}`, {
+            method: 'PUT',
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${localStorage.getItem("salonManager.token.v1")}`
+            },
+            body: JSON.stringify(dadosAtualizados)
+        });
+
+        const resultado = await resposta.json();
+
+        if (!resposta.ok) {
+            alert(resultado.mensagem || 'Não foi possível atualizar a cliente.');
+            return;
+        }
+        alert(resultado.mensagem);
+
+        cliente.nome = dadosAtualizados.nome;
+        cliente.telefone = dadosAtualizados.telefone;
+        cliente.observacao = dadosAtualizados.observacao;
+
+        verificarAlteracoes();
+    });
 
     function preencherFormulario() {
         nome.value = cliente.nome;
         telefone.value = cliente.telefone;
-        observacao.value = cliente.observacao || "Nenhuma observação registrada.";
+        observacao.value = cliente.observacao || '';
     }
 
     preencherFormulario();
+    verificarAlteracoes();
 })();

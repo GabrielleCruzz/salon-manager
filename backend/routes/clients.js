@@ -21,6 +21,12 @@ router.post('/clientes', autenticar, async (req, res) => {
         });
     }
 
+    if (!/^\(\d{2}\) \d{4,5}-\d{4}$/.test(telefone.trim())) {
+        return res.status(400).json({
+            mensagem: 'Telefone inválido. Informe um número completo.'
+        });
+    }
+
     try {
         const [resultado] = await conexao.execute(
             `INSERT INTO cliente (id_salao, nome, telefone, observacao)
@@ -66,8 +72,9 @@ router.get('/clientes/:id', autenticar, async (req, res) => { // "autenticar" é
 
     try {
         const [busca] = await conexao.execute(
-            `SELECT * FROM cliente 
-            WHERE id_cliente = ? 
+            `SELECT id_cliente AS id, nome, telefone, observacao
+            FROM cliente
+            WHERE id_cliente = ?
             AND id_salao = ?`,
             [id, req.usuario.id_salao]
         )
@@ -125,16 +132,23 @@ router.put('/clientes/:id', autenticar, async (req, res) => {
         });
     }
 
-    const { nome, telefone } = req.body;
+    const { nome, telefone, observacao = '' } = req.body;
 
     if (
         typeof nome !== 'string' ||
         typeof telefone !== 'string' ||
+        typeof observacao !== 'string' ||
         !nome.trim() ||
         !telefone.trim()
     ) {
         return res.status(400).json({
             mensagem: 'Nome e telefone são obrigatórios.'
+        });
+    }
+
+    if (!/^\(\d{2}\) \d{4,5}-\d{4}$/.test(telefone.trim())) {
+        return res.status(400).json({
+            mensagem: 'Telefone inválido. Informe um número completo.'
         });
     }
 
@@ -156,11 +170,12 @@ router.put('/clientes/:id', autenticar, async (req, res) => {
         // atualiza o cliente
         await conexao.execute(
             `UPDATE cliente
-            SET nome = ?, telefone = ?
+            SET nome = ?, telefone = ?, observacao = ?
             WHERE id_cliente = ? AND id_salao = ?`,
             [
                 nome.trim(),
                 telefone.trim(),
+                observacao.trim(),
                 id,
                 req.usuario.id_salao
             ]

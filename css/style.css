@@ -1786,7 +1786,8 @@ header button:hover {
 }
 
 .btn-ver-cliente,
-.btn-excluir-cliente {
+.btn-excluir-cliente,
+.btn-salvar-alteracoes {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1810,6 +1811,11 @@ header button:hover {
 .btn-excluir-cliente {
     border-color: #efcfcd;
     color: #a63b34;
+}
+
+.btn-salvar-alteracoes.inativo{
+    color: #adadad;
+    cursor: not-allowed;
 }
 
 .mensagem-clientes{
