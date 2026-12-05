@@ -6,12 +6,13 @@ const router = Router();
 
 // cadastrar cliente
 router.post('/clientes', autenticar, async (req, res) => {
-    const { nome, telefone } = req.body;
+    const { nome, telefone, observacao = '' } = req.body;
 
     // verificar se os campos foram preenchidos corretamente
     if (
         typeof nome !== 'string' ||
         typeof telefone !== 'string' ||
+        typeof observacao !== 'string' ||
         !nome.trim() ||
         !telefone.trim()
     ) {
@@ -22,19 +23,21 @@ router.post('/clientes', autenticar, async (req, res) => {
 
     try {
         const [resultado] = await conexao.execute(
-            `INSERT INTO cliente (id_salao, nome, telefone)
-            VALUES (?, ?, ?)`,
+            `INSERT INTO cliente (id_salao, nome, telefone, observacao)
+            VALUES (?, ?, ?, ?)`,
             [
                 req.usuario.id_salao,
                 nome.trim(),
-                telefone.trim()
+                telefone.trim(),
+                observacao.trim()
             ]
         );
 
         const novoCliente = {
             id: resultado.insertId,
             nome: nome.trim(),
-            telefone: telefone.trim()
+            telefone: telefone.trim(),
+            observacao: observacao.trim()
         };
 
         return res.status(201).json({

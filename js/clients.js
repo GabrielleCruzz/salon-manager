@@ -1,40 +1,6 @@
-(() => {
-    const storageKey = "salonManager.clients.v1";
-    const legacyStorageKey = "beautyStudio.clients.v1";
+(async () => {
     const list = document.getElementById("lista-clientes");
     const detailForm = document.getElementById("form-detalhes-cliente");
-
-    function lerClientes() {
-        let dados = localStorage.getItem(storageKey);
-        if (dados === null) {
-            dados = localStorage.getItem(legacyStorageKey);
-            if (dados !== null) {
-                localStorage.setItem(storageKey, dados);
-                localStorage.removeItem(legacyStorageKey);
-            }
-        }
-        const clientes = dados ? JSON.parse(dados) : [];
-        if (!Array.isArray(clientes) || clientes.some(cliente =>
-            !cliente
-            || typeof cliente.id !== "string"
-            || typeof cliente.nome !== "string"
-            || typeof cliente.telefone !== "string"
-            || typeof cliente.observacoes !== "string"
-        )) {
-            throw new Error("Os cadastros de clientes armazenados estão inválidos.");
-        }
-        return clientes;
-    }
-
-    function salvarClientes(clientes) {
-        localStorage.setItem(storageKey, JSON.stringify(clientes));
-    }
-
-    function criarId() {
-        return crypto.randomUUID
-            ? crypto.randomUUID()
-            : `cliente-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    }
 
     function mostrarData() {
         const agora = new Date();
@@ -64,6 +30,7 @@
         const form = document.getElementById("form-add-cliente");
         const addButton = document.getElementById("abrir-modal");
         const closeButton = document.getElementById("fechar-modal");
+        let clientes = [];
 
         function renderizarClientes(clientes) {
             list.replaceChildren();
@@ -95,17 +62,32 @@
             empty.hidden = clientes.length > 0;
         }
 
-        let clientes = lerClientes();
-        if (!clientes.length) {
-            clientes = Array.from(list.querySelectorAll(".cliente-card")).map(card => ({
-                id: card.dataset.id,
-                nome: card.dataset.nome,
-                telefone: card.dataset.telefone,
-                observacoes: ""
-            }));
-            salvarClientes(clientes);
+        try {
+            const token = localStorage.getItem("salonManager.token.v1")
+
+            const resposta = await fetch("http://localhost:3000/clientes", {
+                method: "GET",
+                headers: {
+                    "Authorization": `Bearer ${token}`
+                }
+            });
+
+            clientes = await resposta.json();
+
+            if (resposta.status === 401) {
+                localStorage.removeItem("salonManager.token.v1");
+                window.location.href = "index.html";
+                return;
+            }
+
+            if (!resposta.ok) {
+                throw new Error("Erro ao carregar clientes");
+            }
+
+            renderizarClientes(clientes);
+        } catch (erro) {
+            console.error("Erro ao carregar clientes:", erro);
         }
-        renderizarClientes(clientes);
 
         search.addEventListener("input", () => {
             const termo = search.value.trim().toLocaleLowerCase("pt-BR");
@@ -131,29 +113,59 @@
         document.getElementById("tel").addEventListener("input", evento => {
             formatarTelefone(evento.currentTarget);
         });
-        form.addEventListener("submit", evento => {
+
+        form.addEventListener("submit", async (evento) => {
             evento.preventDefault();
+
             const nome = document.getElementById("nome").value.trim();
             const telefone = document.getElementById("tel").value.trim();
+            const observacao = document.getElementById("obs").value.trim();
+
             if (!nome || !telefone) return;
 
-            const cliente = {
-                id: criarId(),
-                nome,
-                telefone,
-                observacoes: document.getElementById("obs").value.trim()
-            };
-            clientes = [...clientes, cliente];
-            salvarClientes(clientes);
-            renderizarClientes(clientes);
-            fecharModal();
+            try {
+                const token = localStorage.getItem("salonManager.token.v1")
+
+                const resposta = await fetch("http://localhost:3000/clientes", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        nome,
+                        telefone,
+                        observacao
+                    })
+                });
+
+                if (resposta.status === 401) {
+                    localStorage.removeItem("salonManager.token.v1");
+                    window.location.href = "index.html";
+                    return;
+                }
+
+                if (!resposta.ok) {
+                    throw new Error("Erro ao cadastrar clientes");
+                }
+
+                const dados = await resposta.json();
+
+                clientes = [...clientes, dados.cliente];  // ...clientes copia os clientes que já estavam no array e dados.cliente adiciona o novo cliente retornado pelo backend.
+
+                renderizarClientes(clientes);
+                fecharModal();
+
+            } catch (erro) {
+                console.error("Erro ao cadastrar clientes:", erro);
+            }
         });
+
     }
 
     if (!detailForm) return;
 
     const clienteId = new URLSearchParams(window.location.search).get("id");
-    const clientes = lerClientes();
     const cliente = clientes.find(item => item.id === clienteId);
     const detalhes = document.getElementById("detalhes-cliente");
 
