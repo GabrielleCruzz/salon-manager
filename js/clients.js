@@ -219,14 +219,50 @@
     const observacao = document.getElementById("detalhe-observacoes");
     const btnSalvar = document.querySelector(".btn-salvar-alteracoes");
     const formDetalhes = document.getElementById("form-detalhes-cliente");
-    
+    const btnExcluir = document.querySelector(".btn-excluir-cliente");
+
+    btnExcluir.addEventListener('click', async () => {
+        const confirmar = confirm(`Tem certeza que deseja excluir ${cliente.nome}?`);
+
+        if (!confirmar) return;
+
+        try {
+            const resposta = await fetch(`http://localhost:3000/clientes/${cliente.id}`, {
+                method: 'DELETE',
+                headers: {
+                    "Authorization": `Bearer ${localStorage.getItem("salonManager.token.v1")}`
+                }
+            });
+
+            const resultado = await resposta.json();
+
+            if (resposta.status === 401) {
+                localStorage.removeItem("salonManager.token.v1");
+                window.location.href = "index.html";
+                return;
+            }
+
+            if (!resposta.ok) {
+                alert(resultado.mensagem || "Não foi possível excluir o cliente.");
+                return;
+            }
+
+            alert(resultado.mensagem);
+            window.location.href = "clients.html";
+
+        } catch (erro) {
+            console.error("Erro ao excluir cliente:", erro);
+            alert("Não foi possível conectar ao servidor.");
+        }
+    });
+
     // verifica se algum campo das informações do cliente é alterado
-    function verificarAlteracoes(){
-        if (cliente.nome !== nome.value || 
-            cliente.telefone !== telefone.value || 
-            (cliente.observacao || '') !== observacao.value){
-                btnSalvar.classList.remove('inativo');
-                btnSalvar.disabled = false;
+    function verificarAlteracoes() {
+        if (cliente.nome !== nome.value ||
+            cliente.telefone !== telefone.value ||
+            (cliente.observacao || '') !== observacao.value) {
+            btnSalvar.classList.remove('inativo');
+            btnSalvar.disabled = false;
         } else {
             btnSalvar.classList.add('inativo');
             btnSalvar.disabled = true;
@@ -240,7 +276,7 @@
         verificarAlteracoes();
     });
     observacao.addEventListener('input', verificarAlteracoes);
-    
+
 
     formDetalhes.addEventListener('submit', async (event) => {
         event.preventDefault();

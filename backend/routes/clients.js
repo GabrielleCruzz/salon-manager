@@ -106,6 +106,7 @@ router.get('/clientes', autenticar, async (req, res) => {
                 observacao
             FROM cliente
             WHERE id_salao = ?
+            AND ativo = 1
             ORDER BY nome`,
             [req.usuario.id_salao]
         );
@@ -206,8 +207,9 @@ router.delete('/clientes/:id', autenticar, async (req, res) => {
 
     try {
         const [deletar] = await conexao.execute(
-            `DELETE FROM cliente
-            WHERE id_cliente = ? AND id_salao = ?;`,
+            `UPDATE cliente
+            SET ativo = 0
+            WHERE id_cliente = ? AND id_salao = ? AND ativo = 1`,
             [id, req.usuario.id_salao]
         );
 
@@ -222,12 +224,6 @@ router.delete('/clientes/:id', autenticar, async (req, res) => {
             mensagem: 'Cliente excluído com sucesso!'
         });
     } catch (erro) {
-        if (erro.code === 'ER_ROW_IS_REFERENCED_2'){
-            return res.status(409).json({
-                mensagem: 'Não é possível excluir esse cliente porque ele possui agendamentos vinculados.'
-            })
-        }
-
         console.error('Não foi possível excluir cliente', erro);
 
         return res.status(500).json({
