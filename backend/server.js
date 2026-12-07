@@ -19,7 +19,7 @@ app.use(usersRoutes);
 const PORT = 3000;
 
 app.use(clientsRoutes); // registra as rotas de clientes
-app.use(professionalsRoutes); // registra as rotas de funcionários
+app.use(professionalsRoutes); // registra as rotas de profissionais
 
 app.get('/', (req, res) => {
     res.send('API funcionando!');

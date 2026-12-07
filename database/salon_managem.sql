@@ -34,9 +34,9 @@ CREATE TABLE cliente (
 ) ENGINE=InnoDB;
 
 
--- 3. FUNCIONARIO
-CREATE TABLE funcionario (
-    id_funcionario INT AUTO_INCREMENT PRIMARY KEY,
+-- 3. profissional
+CREATE TABLE profissional (
+    id_profissional INT AUTO_INCREMENT PRIMARY KEY,
     id_salao INT NOT NULL,
     nome VARCHAR(150) NOT NULL,
     telefone VARCHAR(20) NOT NULL,
@@ -44,9 +44,9 @@ CREATE TABLE funcionario (
     percentual_remuneracao DECIMAL(5,2) NOT NULL DEFAULT 100.00,
     ativo BOOLEAN NOT NULL DEFAULT TRUE,
 
-    UNIQUE KEY uq_funcionario_salao (id_funcionario, id_salao),
+    UNIQUE KEY uq_profissional_salao (id_profissional, id_salao),
 
-    CONSTRAINT fk_funcionario_salao
+    CONSTRAINT fk_profissional_salao
         FOREIGN KEY (id_salao)
         REFERENCES salao(id_salao)
         ON DELETE RESTRICT
@@ -109,7 +109,7 @@ CREATE TABLE agendamento_servico (
     id_salao INT NOT NULL,
     id_agendamento INT NOT NULL,
     id_procedimento INT NOT NULL,
-    id_funcionario INT NOT NULL,
+    id_profissional INT NOT NULL,
     nome_procedimento VARCHAR(150) NOT NULL,
     valor DECIMAL(10,2) NOT NULL,
 
@@ -125,9 +125,9 @@ CREATE TABLE agendamento_servico (
         ON DELETE RESTRICT
         ON UPDATE CASCADE,
 
-    CONSTRAINT fk_servico_funcionario
-        FOREIGN KEY (id_funcionario, id_salao)
-        REFERENCES funcionario(id_funcionario, id_salao)
+    CONSTRAINT fk_servico_profissional
+        FOREIGN KEY (id_profissional, id_salao)
+        REFERENCES profissional(id_profissional, id_salao)
         ON DELETE RESTRICT
         ON UPDATE CASCADE
 ) ENGINE=InnoDB;

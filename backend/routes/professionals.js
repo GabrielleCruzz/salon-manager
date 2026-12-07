@@ -33,7 +33,7 @@ router.post('/profissionais', autenticar, async (req, res) => {
 
     try {
         const [resultado] = await conexao.execute(
-            `INSERT INTO funcionario
+            `INSERT INTO profissional
             (id_salao, nome, telefone, observacao, percentual_remuneracao)
             VALUES (?, ?, ?, ?, ?)`,
             [
@@ -62,6 +62,34 @@ router.post('/profissionais', autenticar, async (req, res) => {
 
         return res.status(500).json({
             mensagem: 'Erro ao cadastrar profissional.'
+        });
+    }
+});
+
+// listar profissionais
+router.get('/profissionais', autenticar, async (req, res) => {
+    try {
+        const [profissional] = await conexao.execute(
+            `SELECT
+                id_profissional AS id,
+                nome,
+                telefone,
+                observacao,
+                percentual_remuneracao
+            FROM profissional
+            WHERE id_salao = ?
+            AND ativo = 1
+            ORDER BY nome `,
+            [req.usuario.id_salao]
+        );
+
+        return res.json(profissional);
+
+    } catch (erro) {
+        console.error('Erro ao listar profissionais:', erro);
+
+        return res.status(500).json({
+            mensagem: 'Erro ao listar profissionais.'
         });
     }
 });
