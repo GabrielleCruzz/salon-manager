@@ -3,11 +3,11 @@ import express from 'express';
 import clientsRoutes from './routes/clients.js';
 import usersRoutes from './routes/users.js';
 import conexao from './config/db.js';
-import cors from 'cors'; 
+import cors from 'cors'; // Permite que o frontend acesse o backend mesmo estando em outra porta.
+import professionalsRoutes from './routes/professionals.js'; 
 
 const app = express();
 
-// Permite que o frontend acesse o backend mesmo estando em outra porta.
 app.use(cors({
     origin: 'http://127.0.0.1:5500'
 }));
@@ -18,8 +18,8 @@ app.use(usersRoutes);
 
 const PORT = 3000;
 
-// registra as rotas de clientes
-app.use(clientsRoutes);
+app.use(clientsRoutes); // registra as rotas de clientes
+app.use(professionalsRoutes); // registra as rotas de funcionários
 
 app.get('/', (req, res) => {
     res.send('API funcionando!');

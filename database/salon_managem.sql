@@ -41,6 +41,7 @@ CREATE TABLE funcionario (
     nome VARCHAR(150) NOT NULL,
     telefone VARCHAR(20) NOT NULL,
     observacao TEXT NULL,
+    percentual_remuneracao DECIMAL(5,2) NOT NULL DEFAULT 100.00,
     ativo BOOLEAN NOT NULL DEFAULT TRUE,
 
     UNIQUE KEY uq_funcionario_salao (id_funcionario, id_salao),
