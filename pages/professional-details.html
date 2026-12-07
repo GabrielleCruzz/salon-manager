@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+    <link rel="stylesheet" href="../css/style.css">
+    <script src="../js/menu.js" defer></script>
+    <script src="../js/professional-details.js" defer></script>
+    <title>Informações do profissional</title>
+</head>
+
+<body class="relatorios-page">
+    <div id="menu"></div>
+    <main>
+        <header class="header">
+            <div>
+                <p class="nome-page">Informações do profissional</p>
+                <p class="data" id="data">Data</p>
+            </div>
+            <a class="btn-ver-cliente" href="./professionals.html">
+                <i class="ti ti-arrow-left" aria-hidden="true"></i> Voltar para profissionais
+            </a>
+        </header>
+
+        <p class="aviso-dados aviso-dados-erro" id="erro-detalhes-profissional" role="alert" hidden></p>
+
+        <section class="cliente-detalhes-conteudo detalhes-profissional" id="detalhes-profissional" hidden>
+            <div class="cliente-detalhe-topo">
+                <div>
+                    <h1 id="titulo-profissional"></h1>
+                </div>
+                <div class="profissionais-acoes">
+                    <button class="btn-salvar-alteracoes inativo" id="salvar-profissional" type="button" disabled>
+                        <i class="ti ti-pencil" aria-hidden="true"></i> Salvar alterações
+                    </button>
+
+                    <button class="btn-excluir-cliente" type="button">
+                        <i class="ti ti-trash" aria-hidden="true"></i> Excluir profissional
+                    </button>
+                </div>
+            </div>
+
+            <div class="informacoes-cliente">
+                <div class="cliente-form-detalhes">
+                    <div class="cliente-dados-grid profissional-dados-grid">
+                        <div class="campo">
+                            <label for="detalhe-nome-profissional">Nome</label>
+                            <input id="detalhe-nome-profissional" type="text">
+                        </div>
+                        <div class="campo">
+                            <label for="detalhe-telefone-profissional">Telefone</label>
+                            <input id="detalhe-telefone-profissional" type="tel" maxlength="15">
+                        </div>
+                        <div class="campo">
+                            <label for="detalhe-modelo-remuneracao">Modelo de remuneração</label>
+                            <select id="detalhe-modelo-remuneracao">
+                                <option value="">Selecione um modelo</option>
+                                <option value="integral">100% do valor do serviço</option>
+                                <option value="personalizado">Porcentagem personalizada</option>
+                            </select>
+                        </div>
+                        <div class="campo" id="detalhe-campo-porcentagem" hidden>
+                            <label for="detalhe-porcentagem">Porcentagem (%)</label>
+                            <input id="detalhe-porcentagem" type="number" min="0" max="100" step="0.01"
+                                placeholder="Ex.: 60">
+                        </div>
+                    </div>
+                </div>
+
+                <section class="indicadores-cliente indicadores-profissional" aria-label="Indicadores de desempenho">
+                    <article class="indicador-cliente">
+                        <span class="indicador-icone"><i class="ti ti-cash" aria-hidden="true"></i></span>
+                        <div>
+                            <p>Faturamento total gerado</p>
+                            <strong>—</strong>
+                        </div>
+                    </article>
+                    <article class="indicador-cliente">
+                        <span class="indicador-icone"><i class="ti ti-wallet" aria-hidden="true"></i></span>
+                        <div>
+                            <p>Remuneração do profissional</p>
+                            <strong>—</strong>
+                        </div>
+                    </article>
+                    <article class="indicador-cliente">
+                        <span class="indicador-icone"><i class="ti ti-list-check" aria-hidden="true"></i></span>
+                        <div>
+                            <p>Serviços realizados</p>
+                            <strong>—</strong>
+                        </div>
+                    </article>
+                </section>
+            </div>
+            
+
+            <section class="historico-cliente historico-profissional" aria-labelledby="titulo-historico-profissional">
+                <div class="historico-cabecalho">
+                    <div>
+                        <h2 id="titulo-historico-profissional">Histórico de serviços</h2>
+                        <p>Serviços concluídos vinculados a esta profissional</p>
+                    </div>
+                    <label class="ordenacao-historico" for="ordenacao-servicos">
+                        <select id="ordenacao-servicos">
+                            <option value="recentes">Mais recentes</option>
+                            <option value="antigos">Mais antigos</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="filtros-historico">
+                    <div class="campo">
+                        <label for="data-inicial-servicos">Data inicial</label>
+                        <input id="data-inicial-servicos" type="date">
+                    </div>
+                    <div class="campo">
+                        <label for="data-final-servicos">Data final</label>
+                        <input id="data-final-servicos" type="date">
+                    </div>
+                </div>
+                <div class="tabela-responsiva">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Serviço</th>
+                                <th>Cliente</th>
+                                <th>Data</th>
+                                <th class="valor-coluna">Valor do serviço</th>
+                                <th class="valor-coluna">Remuneração do serviço</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="historico-vazio">
+                    <i class="ti ti-calendar-off" aria-hidden="true"></i>
+                    <p>Nenhum serviço concluído <br> vinculado a esta profissional no período.</p>
+                </div>
+            </section>
+        </section>
+    </main>
+</body>
+
+</html>

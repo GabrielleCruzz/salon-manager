@@ -22,32 +22,37 @@
             </div>
         </header>
 
-        <p class="aviso-dados aviso-dados-erro" id="aviso-dados" role="alert" hidden></p>
-
         <section class="cards-f" aria-label="Resumo financeiro rápido">
             <div class="card-f">
                 <div class="dec-f"></div>
                 <i class="ti ti-trending-up"></i>
-                <p id="mes-atual"></p>
-                <p class="valor" id="faturamento-mes">R$ 0,00</p>
+                <p>FATURAMENTO DO MÊS</p>
+                <p class="valor">—</p>
+            </div>
+
+            <div class="card-f">
+                <div class="dec-f"></div>
+                <i class="ti ti-trending-up"></i>
+                <p>FATURAMENTO DA QUINZENA</p>
+                <p class="valor">—</p>
             </div>
 
             <div class="card-f">
                 <div class="dec-f"></div>
                 <i class="ti ti-trending-up"></i>
                 <p>FATURAMENTO DA SEMANA</p>
-                <p class="valor" id="faturamento-semana">R$ 0,00</p>
+                <p class="valor">—</p>
             </div>
 
             <div class="card-f">
                 <div class="dec-f"></div>
                 <i class="ti ti-trending-up"></i>
                 <p>FATURAMENTO DO DIA</p>
-                <p class="valor" id="faturamento-dia">R$ 0,00</p>
+                <p class="valor">—</p>
             </div>
         </section>
 
-                <section class="cards-f-2" aria-label="Gráficos financeiros anuais">
+        <section class="cards-f-2" aria-label="Gráficos financeiros anuais">
             <article class="grafico-card">
                 <div class="grafico-header">
                     <div>
@@ -80,11 +85,11 @@
             </article>
         </section>
 
-        <section class="resumo-periodo" aria-label="Desempenho das profissionais">
+        <section class="resumo-periodo" aria-label="Resumo financeiro geral">
             <div class="filtros-periodo">
                 <div>
-                    <h2>Desempenho das profissionais</h2>
-                    <p>Consulte faturamento e atendimentos no período selecionado.</p>
+                    <h2>Resumo financeiro por período</h2>
+                    <p>Consulte o faturamento e os atendimentos do salão.</p>
                 </div>
                 <div class="controles-periodo">
                     <label for="tipo-periodo">Visualizar por</label>
@@ -92,16 +97,19 @@
                         <option value="dia">Dia</option>
                         <option value="semana">Semana</option>
                         <option value="mes" selected>Mês</option>
+                        <option value="quinzena">Quinzena</option>
                     </select>
-
                     <label class="periodo-campo" id="campo-dia" for="periodo-dia" hidden>Data</label>
                     <input class="periodo-campo" id="periodo-dia" type="date" hidden>
-
                     <label class="periodo-campo" id="campo-semana" for="periodo-semana" hidden>Semana</label>
                     <input class="periodo-campo" id="periodo-semana" type="week" hidden>
-
                     <label class="periodo-campo" id="campo-mes" for="periodo-mes">Mês</label>
                     <input class="periodo-campo" id="periodo-mes" type="month">
+                    <label class="periodo-campo" id="campo-parte-quinzena" for="parte-quinzena" hidden>Parte</label>
+                    <select class="periodo-campo" id="parte-quinzena" hidden>
+                        <option value="primeira">1ª quinzena</option>
+                        <option value="segunda">2ª quinzena</option>
+                    </select>
                 </div>
             </div>
 
@@ -110,66 +118,20 @@
                     <i class="ti ti-cash" aria-hidden="true"></i>
                     <div>
                         <p>Faturamento total no período</p>
-                        <strong id="total-faturamento">R$ 0,00</strong>
-                        <span id="rotulo-faturamento"></span>
+                        <strong>—</strong>
                     </div>
                 </article>
                 <article class="indicador-periodo">
                     <i class="ti ti-calendar-check" aria-hidden="true"></i>
                     <div>
                         <p>Atendimentos no período</p>
-                        <strong id="total-atendimentos">0</strong>
-                        <span id="rotulo-atendimentos"></span>
+                        <strong>—</strong>
                     </div>
                 </article>
             </div>
         </section>
-
-        <section class="tabelas-financeiro" aria-label="Resumo por profissional">
-
-            <article class="tabela-card">
-                <div class="tabela-header">
-                    <h3>Faturamento por profissional</h3>
-                    <p>Valores registrados no período selecionado</p>
-                </div>
-
-                <div class="tabela-responsiva">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Profissional</th>
-                                <th class="valor-coluna" id="cabecalho-faturamento">Faturamento</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabela-faturamento"></tbody>
-                    </table>
-                </div>
-            </article>
-
-            <article class="tabela-card">
-                <div class="tabela-header">
-                    <h3>Atendimentos por profissional</h3>
-                    <p>Atendimentos concluídos no período selecionado</p>
-                </div>
-
-                <div class="tabela-responsiva">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Profissional</th>
-                                <th class="valor-coluna" id="cabecalho-atendimentos">Atendimentos</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabela-atendimentos"></tbody>
-                    </table>
-                </div>
-            </article>
-
-        </section>
-
     </main>
 
-    <script src="../js/financial-data.js"></script>
     <script src="../js/finance.js"></script>
     <script src="../js/menu.js"></script>
 </body>

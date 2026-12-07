@@ -846,6 +846,10 @@ header button:hover {
     gap: 0.4rem;
 }
 
+#form-add-profissional .campo[hidden] {
+    display: none;
+}
+
 .campo label {
     font-size: 0.9rem;
     margin-top: 1rem;
@@ -1125,7 +1129,7 @@ header button:hover {
 
 .cards-f {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 2rem;
     margin: var(--page-padding);
     margin-bottom: 2rem;
@@ -1202,8 +1206,7 @@ header button:hover {
     color: #30283b;
 }
 
-.grafico-header p,
-.tabela-header p {
+.grafico-header p {
     color: var(--color-font3);
     font-size: 0.8rem;
     margin-top: 0.3rem;
@@ -1252,98 +1255,10 @@ header button:hover {
     padding-bottom: 2rem;
 }
 
-/* ===== Tabelas de rendimento mensal e total de atendimentos por profissional ===== */
-
-.tabelas-financeiro {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2rem;
-    padding: var(--page-padding);
-    padding-top: 0;
-    margin-bottom: 2rem;
-}
-
-.tabelas-financeiro .tabela-card {
-    background-color: white;
-    flex: none;
-    min-width: 0;
-    padding: 1.5rem;
-    border-radius: 16px;
-    border: var(--borda-card);
-    box-shadow: var(--sombra-card);
-}
-
-.tabelas-financeiro .tabela-header {
-    margin-bottom: 1.2rem;
-}
-
-.tabelas-financeiro .tabela-header h3 {
-    font-family: var(--fonte2);
-    font-weight: 500;
-    font-size: 1.3rem;
-    color: #30283b;
-}
-
-.tabelas-financeiro table {
-    width: 100%;
-    min-width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-}
-
-.tabelas-financeiro thead {
-    background-color: #f8f5fc;
-}
-
-.tabelas-financeiro th {
-    padding: 0.85rem 0.75rem;
-    text-align: left;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: #6b5b95;
-    white-space: nowrap;
-}
-
-.tabelas-financeiro td {
-    padding: 0.9rem 0.75rem;
-    border-top: 1px solid #eee;
-    color: var(--color-font4);
-    font-size: 0.88rem;
-}
-
-.tabelas-financeiro tbody tr {
-    transition: background-color 0.2s ease;
-}
-
-.tabelas-financeiro tbody tr:hover {
-    background-color: #fcfaff;
-}
-
-.tabelas-financeiro .profissional {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    font-weight: 600;
-    color: #30283b;
-}
-
 .valor-coluna {
     text-align: right !important;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-}
-
-.avatar-profissional {
-    display: inline-grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    flex: 0 0 2rem;
-    border-radius: 50%;
-    background: #efe7f8;
-    color: var(--gr2);
-    font-size: 0.8rem;
-    font-weight: 700;
 }
 
 .aviso-dados-erro {
@@ -1457,42 +1372,13 @@ header button:hover {
     font-size: 0.75rem;
 }
 
-.tabelas-financeiro .tabela-responsiva .profissional {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    color: #30283b;
-    font-weight: 600;
-}
-
-.tabelas-financeiro .tabela-responsiva th:first-child,
-.tabelas-financeiro .tabela-responsiva th:last-child {
-    border-radius: 8px;
-}
-
-.tabelas-financeiro .tabela-responsiva th {
-    background: #f8f5fc;
-    color: #6b5b95;
-    font-size: 0.75rem;
-    font-weight: 600;
-}
-
-.tabelas-financeiro .tabela-responsiva td {
-    padding: 0.95rem 0.75rem;
-    border-bottom: 1px solid #f0edf4;
-    color: var(--color-font4);
-    font-size: 0.9rem;
-}
-
 @media (max-width: 1100px) {
-    .cards-f-2,
-    .tabelas-financeiro {
+    .cards-f-2 {
         gap: 1rem;
     }
 
     .cards-f,
-    .cards-f-2,
-    .tabelas-financeiro {
+    .cards-f-2 {
         margin-left: 1.5rem;
         margin-right: 1.5rem;
     }
@@ -1502,8 +1388,7 @@ header button:hover {
         margin-right: 1.5rem;
     }
 
-    .cards-f-2,
-    .tabelas-financeiro {
+    .cards-f-2 {
         padding-left: 0;
         padding-right: 0;
     }
@@ -1549,8 +1434,7 @@ header button:hover {
         margin-left: 4.5rem;
     }
 
-    .cards-f-2,
-    .tabelas-financeiro {
+    .cards-f-2 {
         grid-template-columns: 1fr;
     }
 }
@@ -1616,13 +1500,11 @@ header button:hover {
     }
 
     .cards-f-2,
-    .tabelas-financeiro,
     .resumo-periodo {
         margin: 0 1.25rem 1.25rem;
     }
 
-    .grafico-card,
-    .tabelas-financeiro .tabela-card {
+    .grafico-card {
         padding: 1rem;
     }
 
@@ -1632,19 +1514,6 @@ header button:hover {
 
     .grafico-area {
         height: 250px;
-    }
-
-    .tabelas-financeiro th,
-    .tabelas-financeiro td {
-        padding: 0.7rem 0.45rem;
-        font-size: 0.75rem;
-    }
-
-    .tabelas-financeiro .avatar-profissional,
-    .tabelas-financeiro .tabela-responsiva .avatar-profissional {
-        width: 1.7rem;
-        height: 1.7rem;
-        flex-basis: 1.7rem;
     }
 
     .filtros-periodo {
@@ -1736,7 +1605,7 @@ header button:hover {
 
 .clientes-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
     gap: 1rem;
 }
 
@@ -1843,6 +1712,7 @@ header button:hover {
 
 .cliente-detalhe-topo,
 .cliente-acoes,
+.profissionais-acoes,
 .historico-cabecalho,
 .filtros-historico {
     display: flex;
@@ -1858,7 +1728,8 @@ header button:hover {
     font-weight: 400;
 }
 
-.cliente-acoes {
+.cliente-acoes,
+.profissionais-acoes {
     justify-content: flex-end;
     flex-wrap: wrap;
 }
@@ -1895,7 +1766,20 @@ header button:hover {
     display: flex;
     justify-content: space-between;
     gap: 2rem;
-    margin-bottom: 1rem;
+    margin-bottom: 2rem;
+}
+
+.cliente-detalhes-conteudo:not(.detalhes-profissional) .informacoes-cliente {
+    margin-top: 1.5rem;
+}
+
+.cliente-detalhes-conteudo:not(.detalhes-profissional) .cliente-form-detalhes,
+.cliente-detalhes-conteudo:not(.detalhes-profissional) .indicadores-cliente {
+    margin-top: 0;
+}
+
+.cliente-detalhes-conteudo:not(.detalhes-profissional) .indicadores-cliente {
+    margin-bottom: 0;
 }
 
 .indicadores-cliente {
@@ -1987,4 +1871,95 @@ header button:hover {
 .historico-vazio p{
     color: #423f48;
     font-weight: 600;
+}
+
+/* ---------- Página de profissionais ---------- */
+
+.profissionais-conteudo {
+    padding: 1.5rem 3rem 2.5rem;
+}
+
+.profissionais-conteudo .busca {
+    width: min(100%, 28rem);
+    margin: 0 0 1.5rem;
+}
+
+.profissional-dados-grid {
+    height: 100%;
+    align-items: start;
+}
+
+.profissional-dados-grid .campo label {
+    margin-top: 0;
+}
+
+.detalhes-profissional .campo[hidden] {
+    display: none;
+}
+
+.indicadores-profissional {
+    grid-template-columns: 1fr;
+}
+
+.indicadores-profissional .indicador-cliente {
+    min-width: 0;
+}
+
+.detalhes-profissional .informacoes-cliente {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 2rem;
+    margin-top: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.detalhes-profissional .cliente-form-detalhes {
+    width: auto;
+    min-width: 0;
+    margin: 0;
+}
+
+.detalhes-profissional .indicadores-profissional {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    min-width: 0;
+    margin: 0;
+}
+
+.historico-profissional .tabela-responsiva {
+    overflow-x: auto;
+    margin-top: 1.25rem;
+}
+
+.historico-profissional table {
+    width: 100%;
+    min-width: 46rem;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.historico-profissional th {
+    padding: 0.85rem 0.75rem;
+    background: #f8f5fc;
+    color: #6b5b95;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.historico-profissional th:first-child {
+    border-radius: 8px 0 0 8px;
+}
+
+.historico-profissional th:last-child {
+    border-radius: 0 8px 8px 0;
+}
+
+.historico-profissional td {
+    padding: 0.9rem 0.75rem;
+    border-bottom: 1px solid #f0edf4;
+    color: var(--color-font4);
+    font-size: 0.88rem;
 }

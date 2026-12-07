@@ -13,6 +13,7 @@ fetch(caminhoMenu)
         links[1].href = estaNasPages ? "./schedule.html" : "./pages/schedule.html";
         links[2].href = estaNasPages ? "./finance.html" : "./pages/finance.html";
         links[3].href = estaNasPages ? "./clients.html" : "./pages/clients.html";
+        links[4].href = estaNasPages ? "./professionals.html" : "./pages/professionals.html";
 
         ativarMenu();
 

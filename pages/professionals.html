@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+    <link rel="stylesheet" href="../css/style.css">
+    <script src="../js/menu.js" defer></script>
+    <script src="../js/professionals.js" defer></script>
+    <title>Profissionais</title>
+</head>
+
+<body class="relatorios-page">
+    <div id="menu"></div>
+    <main>
+        <header class="header">
+            <div>
+                <p class="nome-page">Profissionais</p>
+                <p class="data" id="data">Data</p>
+            </div>
+            <button id="abrir-modal-profissional" type="button">+ Adicionar profissional</button>
+        </header>
+
+        <section class="profissionais-conteudo" aria-label="Lista de profissionais">
+            <div class="busca">
+                <input class="campo-busca" id="busca-profissional" type="search"
+                    placeholder="Buscar profissional" aria-label="Buscar profissional por nome ou telefone">
+                <i class="ti ti-search" aria-hidden="true"></i>
+            </div>
+            <div class="clientes-grid" id="lista-profissionais"></div>
+            <p class="mensagem-clientes" id="nenhum-profissional" hidden>Nenhum profissional encontrado.</p>
+        </section>
+    </main>
+
+    <div class="overlay" id="overlay-add-profissional">
+        <div class="modal modal-add-cliente" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-profissional">
+            <div class="modal-header">
+                <h1 id="titulo-modal-profissional">Adicionar profissional</h1>
+                <button class="fechar" id="fechar-modal-profissional" type="button" aria-label="Fechar">
+                    <i class="ti ti-x"></i>
+                </button>
+            </div>
+            <form class="form-add-cliente" id="form-add-profissional">
+                <div class="campo">
+                    <label for="nome-profissional">Nome</label>
+                    <input id="nome-profissional" type="text" placeholder="Nome da profissional" required>
+                </div>
+                <div class="campo">
+                    <label for="telefone-profissional">Telefone</label>
+                    <input id="telefone-profissional" type="tel" placeholder="Telefone da profissional"
+                        maxlength="15" required>
+                </div>
+                <div class="campo">
+                    <label for="modelo-remuneracao">Modelo de remuneração</label>
+                    <select id="modelo-remuneracao" required>
+                        <option value="">Selecione um modelo</option>
+                        <option value="integral">100% do valor do serviço</option>
+                        <option value="personalizado">Porcentagem personalizada</option>
+                    </select>
+                </div>
+                <div class="campo" id="campo-porcentagem" hidden>
+                    <label for="porcentagem-profissional">Porcentagem (%)</label>
+                    <input id="porcentagem-profissional" type="number" min="0" max="100" step="0.01"
+                        placeholder="Ex.: 60">
+                </div>
+                <div class="acoes">
+                    <button type="button" class="cancelar" id="cancelar-modal-profissional">Cancelar</button>
+                    <button type="submit" class="salvar">Cadastrar profissional</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</body>
+
+</html>
