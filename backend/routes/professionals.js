@@ -209,4 +209,41 @@ router.put('/profissionais/:id', autenticar, async (req, res) => {
     }
 });
 
+// deletar profissional (preservando histórico)
+router.delete('/profissionais/:id', autenticar, async (req, res) => {
+    const id = Number(req.params.id);
+    const idValido = Number.isInteger(id);
+    if (!idValido || id <= 0) {
+        return res.status(400).json({
+            mensagem: 'ID do profissional inválido.'
+        });
+    }
+
+    try {
+        const [deletar] = await conexao.execute(
+            `UPDATE profissional
+            SET ativo = 0
+            WHERE id_profissional = ? AND id_salao = ? AND ativo = 1`,
+            [id, req.usuario.id_salao]
+        );
+
+        // verifica se algum profissional foi excluído
+        if (deletar.affectedRows === 0) {
+            return res.status(404).json({
+                mensagem: 'Profissional não encontrado.'
+            });
+        }
+
+        return res.json({
+            mensagem: 'Profissional excluído com sucesso!'
+        });
+    } catch (erro) {
+        console.error('Não foi possível excluir profissional', erro);
+
+        return res.status(500).json({
+            mensagem: 'Não foi possível excluir profissional'
+        });
+    }
+});
+
 export default router; // disponibiliza as rotas para o servidor.
