@@ -94,4 +94,41 @@ router.get('/profissionais', autenticar, async (req, res) => {
     }
 });
 
+// busacar profissional
+router.get('/profissionais/:id', autenticar, async (req, res) => {
+    const id = Number(req.params.id); // por padrão o parâmetro é uma string
+
+    const idValido = Number.isInteger(id);
+    if (!idValido || id <= 0) {
+        return res.status(400).json({
+            mensagem: 'ID do profissional inválido.'
+        });
+    }
+
+    try {
+        const [busca] = await conexao.execute(
+            `SELECT id_profissional AS id, nome, telefone, observacao, percentual_remuneracao
+            FROM profissional
+            WHERE id_profissional = ?
+            AND id_salao = ?`,
+            [id, req.usuario.id_salao]
+        );
+
+        if(busca.length === 0){
+            return res.status(404).json({
+                mensagem: 'Profissional não encontrado.'
+            });
+        }
+
+        return res.json(busca[0]);
+
+    } catch (erro){
+        console.error('Erro ao buscar profissional:', erro);
+
+        return res.status(500).json({
+            mensagem: 'Erro ao buscar profissional.'
+        });
+    }
+});
+
 export default router; // disponibiliza as rotas para o servidor.
