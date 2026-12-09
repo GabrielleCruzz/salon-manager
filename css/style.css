@@ -1610,6 +1610,7 @@ header button:hover {
 }
 
 .cliente-card,
+.profissional-card,
 .indicador-cliente,
 .historico-cliente,
 .cliente-dados-grid {
@@ -1619,7 +1620,8 @@ header button:hover {
     border-radius: 12px;
 }
 
-.cliente-card {
+.cliente-card,
+.profissional-card {
     display: grid;
     align-items: center;
     gap: 0.9rem;
@@ -1637,24 +1639,32 @@ header button:hover {
     font-weight: 600;
 }
 
-.cliente-card-info {
+.cliente-card-info,
+.profissional-card-info {
     min-width: 0;
 }
 
-.cliente-card-info h2 {
+.cliente-card-info h2,
+.profissional-card-info h2 {
     margin-bottom: 0.25rem;
     color: #282431;
     font-size: 1rem;
 }
 
 .cliente-card-info p,
+.profissional-card-info p,
 .historico-cabecalho p,
 .indicador-cliente p {
     color: var(--color-font3);
     font-size: 0.85rem;
 }
 
+.profissional-card-info p{
+    margin-top: 3px;
+}
+
 .btn-ver-cliente,
+.btn-ver-profissional,
 .btn-excluir-cliente,
 .btn-salvar-alteracoes {
     display: inline-flex;

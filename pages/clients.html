@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
     <link rel="stylesheet" href="../css/style.css">
     <script src="../js/menu.js" defer></script>
-    <script src="../js/clients.js" defer></script>
+    <script type="module" src="../js/clients.js" defer></script>
     <title>Clientes</title>
 </head>
 
@@ -24,7 +24,7 @@
 
         <section class="clientes-conteudo" aria-label="Lista de clientes">
             <div class="busca">
-                <input class="campo-busca" id="busca-cliente" type="search" placeholder="Buscar cliente" aria-label="Buscar cliente por nome ou telefone">
+                <input class="campo-busca" id="busca-cliente" type="search" placeholder="Buscar cliente por nome ou telefone" aria-label="Buscar cliente por nome ou telefone">
                 <i class="ti ti-search" aria-hidden="true"></i>
             </div>
             <p class="mensagem-clientes" id="erro-clientes" role="alert" hidden></p>
@@ -54,7 +54,7 @@
                 </div>
                 <div class="campo">
                     <label for="obs">Observações</label>
-                    <textarea id="obs" rows="4" placeholder="Digite alguma observação..."></textarea>
+                    <textarea id="obs" rows="3" placeholder="Digite alguma observação..."></textarea>
                 </div>
                 <div class="acoes">
                     <button type="submit" class="salvar">Cadastrar cliente</button>

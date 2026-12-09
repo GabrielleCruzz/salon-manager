@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
     <link rel="stylesheet" href="../css/style.css">
     <script src="../js/menu.js" defer></script>
-    <script src="../js/professionals.js" defer></script>
+    <script type="module" src="../js/professionals.js" defer></script>
     <title>Profissionais</title>
 </head>
 
@@ -50,6 +50,10 @@
                     <label for="telefone-profissional">Telefone</label>
                     <input id="telefone-profissional" type="tel" placeholder="Telefone da profissional"
                         maxlength="15" required>
+                </div>
+                <div class="campo">
+                    <label for="obs-profissional">Observações</label>
+                    <textarea id="obs-profissional" rows="3" placeholder="Digite alguma observação..."></textarea>
                 </div>
                 <div class="campo">
                     <label for="modelo-remuneracao">Modelo de remuneração</label>
