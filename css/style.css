@@ -1666,6 +1666,7 @@ header button:hover {
 .btn-ver-cliente,
 .btn-ver-profissional,
 .btn-excluir-cliente,
+.btn-excluir-profissional,
 .btn-salvar-alteracoes {
     display: inline-flex;
     align-items: center;
@@ -1687,7 +1688,8 @@ header button:hover {
     background-color: var(--bg-dec);
 }
 
-.btn-excluir-cliente {
+.btn-excluir-cliente,
+.btn-excluir-profissional {
     border-color: #efcfcd;
     color: #a63b34;
 }
@@ -1895,7 +1897,8 @@ header button:hover {
 }
 
 .profissional-dados-grid {
-    height: 100%;
+    height: auto;
+    min-height: 250px;
     align-items: start;
 }
 
@@ -1915,31 +1918,19 @@ header button:hover {
     min-width: 0;
 }
 
-.detalhes-profissional .informacoes-cliente {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    align-items: stretch;
-    gap: 2rem;
-    margin-top: 1.5rem;
-    margin-bottom: 2rem;
-}
-
-.detalhes-profissional .cliente-form-detalhes {
-    width: auto;
-    min-width: 0;
-    margin: 0;
-}
-
 .detalhes-profissional .indicadores-profissional {
     grid-template-columns: 1fr;
     grid-template-rows: repeat(3, minmax(0, 1fr));
     min-width: 0;
-    margin: 0;
 }
 
 .historico-profissional .tabela-responsiva {
     overflow-x: auto;
     margin-top: 1.25rem;
+}
+
+.historico-profissional .historico-vazio[hidden] {
+    display: none;
 }
 
 .historico-profissional table {

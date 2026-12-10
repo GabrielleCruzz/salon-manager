@@ -11,7 +11,7 @@
     <title>Informações do profissional</title>
 </head>
 
-<body class="relatorios-page">
+<body>
     <div id="menu"></div>
     <main>
         <header class="header">
@@ -19,7 +19,7 @@
                 <p class="nome-page">Informações do profissional</p>
                 <p class="data" id="data">Data</p>
             </div>
-            <a class="btn-ver-cliente" href="./professionals.html">
+            <a class="btn-ver-profissional" href="./professionals.html">
                 <i class="ti ti-arrow-left" aria-hidden="true"></i> Voltar para profissionais
             </a>
         </header>
@@ -31,19 +31,19 @@
                 <div>
                     <h1 id="titulo-profissional"></h1>
                 </div>
-                <div class="profissionais-acoes">
-                    <button class="btn-salvar-alteracoes inativo" id="salvar-profissional" type="button" disabled>
+                <div class="cliente-acoes">
+                    <button class="btn-salvar-alteracoes inativo" id="salvar-profissional" type="submit" form="form-detalhes-profissional" disabled>
                         <i class="ti ti-pencil" aria-hidden="true"></i> Salvar alterações
                     </button>
 
-                    <button class="btn-excluir-cliente" type="button">
+                    <button class="btn-excluir-profissional" type="button">
                         <i class="ti ti-trash" aria-hidden="true"></i> Excluir profissional
                     </button>
                 </div>
             </div>
 
             <div class="informacoes-cliente">
-                <div class="cliente-form-detalhes">
+                <form class="cliente-form-detalhes" id="form-detalhes-profissional">
                     <div class="cliente-dados-grid profissional-dados-grid">
                         <div class="campo">
                             <label for="detalhe-nome-profissional">Nome</label>
@@ -52,6 +52,10 @@
                         <div class="campo">
                             <label for="detalhe-telefone-profissional">Telefone</label>
                             <input id="detalhe-telefone-profissional" type="tel" maxlength="15">
+                        </div>
+                        <div class="campo cliente-observacoes">
+                            <label for="detalhe-observacoes">Observações</label>
+                            <textarea id="detalhe-observacoes" placeholder="Nenhuma observação registrada." rows="3"></textarea>
                         </div>
                         <div class="campo">
                             <label for="detalhe-modelo-remuneracao">Modelo de remuneração</label>
@@ -67,28 +71,28 @@
                                 placeholder="Ex.: 60">
                         </div>
                     </div>
-                </div>
+                </form>
 
                 <section class="indicadores-cliente indicadores-profissional" aria-label="Indicadores de desempenho">
                     <article class="indicador-cliente">
                         <span class="indicador-icone"><i class="ti ti-cash" aria-hidden="true"></i></span>
                         <div>
                             <p>Faturamento total gerado</p>
-                            <strong>—</strong>
+                            <strong id="faturamento-total-profissional">—</strong>
                         </div>
                     </article>
                     <article class="indicador-cliente">
                         <span class="indicador-icone"><i class="ti ti-wallet" aria-hidden="true"></i></span>
                         <div>
                             <p>Remuneração do profissional</p>
-                            <strong>—</strong>
+                            <strong id="remuneracao-total-profissional">—</strong>
                         </div>
                     </article>
                     <article class="indicador-cliente">
                         <span class="indicador-icone"><i class="ti ti-list-check" aria-hidden="true"></i></span>
                         <div>
                             <p>Serviços realizados</p>
-                            <strong>—</strong>
+                            <strong id="quantidade-servicos-profissional">—</strong>
                         </div>
                     </article>
                 </section>
@@ -123,16 +127,16 @@
                         <thead>
                             <tr>
                                 <th>Serviço</th>
-                                <th>Cliente</th>
+                                <th>Profissional</th>
                                 <th>Data</th>
                                 <th class="valor-coluna">Valor do serviço</th>
                                 <th class="valor-coluna">Remuneração do serviço</th>
                             </tr>
                         </thead>
-                        <tbody></tbody>
+                        <tbody id="historico-servicos-profissional"></tbody>
                     </table>
                 </div>
-                <div class="historico-vazio">
+                <div class="historico-vazio" id="historico-vazio-profissional">
                     <i class="ti ti-calendar-off" aria-hidden="true"></i>
                     <p>Nenhum serviço concluído <br> vinculado a esta profissional no período.</p>
                 </div>

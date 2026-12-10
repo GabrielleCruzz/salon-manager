@@ -183,7 +183,7 @@ import { mostrarData, formatarTelefone } from "./utils.js";
     if (!cliente) return;
 
     detalhes.hidden = false;
-    document.title = `${cliente.nome} | Informações da cliente`;
+    document.title = `${cliente.nome} | Informações do cliente`;
     document.getElementById("titulo-cliente").textContent = cliente.nome;
     const nome = document.getElementById("detalhe-nome");
     const telefone = document.getElementById("detalhe-telefone");

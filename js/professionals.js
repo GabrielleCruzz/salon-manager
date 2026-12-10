@@ -91,6 +91,7 @@ import { mostrarData, formatarTelefone } from "./utils.js";
             overlay.classList.remove("abrir");
             document.body.style.overflow = "";
             form.reset();
+            campoPorcentagem.hidden = true;
         }
 
         addButton.addEventListener("click", () => {
@@ -173,6 +174,264 @@ import { mostrarData, formatarTelefone } from "./utils.js";
     }
 
     if (detailForm) {
+        const profissionalId = new URLSearchParams(window.location.search).get("id");
+        const detalhes = document.getElementById("detalhes-profissional");
+        const modeloRemuneracaoDetalhes = document.getElementById("detalhe-modelo-remuneracao");
+        const campoPorcentagemDetalhes = document.getElementById("detalhe-campo-porcentagem");
 
+        modeloRemuneracaoDetalhes.addEventListener("change", () => {
+            campoPorcentagemDetalhes.hidden = modeloRemuneracaoDetalhes.value !== "personalizado";
+        });
+
+        let profissional;
+
+        try {
+            const token = localStorage.getItem("salonManager.token.v1");
+
+            const resposta = await fetch(`http://localhost:3000/profissionais/${encodeURIComponent(profissionalId)}`, {
+                method: "GET",
+                headers: {
+                    "Authorization": `Bearer ${token}`
+                }
+            });
+
+            if (resposta.status === 401) {
+                localStorage.removeItem("salonManager.token.v1");
+                window.location.href = "index.html";
+                return;
+            }
+
+            if (!resposta.ok) {
+                throw new Error("Erro ao buscar profissional.");
+            }
+
+            profissional = await resposta.json();
+            console.log("Profissional recebida da API:", profissional);
+
+        } catch (erro) {
+            console.error("Erro ao carregar detalhes do profissional:", erro);
+            return;
+        }
+
+        if (!profissional) return;
+
+        detalhes.hidden = false;
+        document.title = `${profissional.nome} | Informações do profissional`;
+        document.getElementById("titulo-profissional").textContent = profissional.nome;
+
+        const demonstracao = {
+            faturamentoTotal: 4850,
+            quantidadeServicos: 32,
+            historico: [
+                { servico: "Escova modelada", data: "08/12/2026", valor: 180 },
+                { servico: "Corte e finalização", data: "06/12/2026", valor: 150 },
+                { servico: "Hidratação capilar", data: "03/12/2026", valor: 220 }
+            ]
+        };
+        const percentualRemuneracao = Number(profissional.percentual_remuneracao) / 100;
+        const formatarMoeda = new Intl.NumberFormat("pt-BR", {
+            style: "currency",
+            currency: "BRL"
+        });
+
+        document.getElementById("faturamento-total-profissional").textContent =
+            formatarMoeda.format(demonstracao.faturamentoTotal);
+        document.getElementById("remuneracao-total-profissional").textContent =
+            formatarMoeda.format(demonstracao.faturamentoTotal * percentualRemuneracao);
+        document.getElementById("quantidade-servicos-profissional").textContent =
+            String(demonstracao.quantidadeServicos);
+
+        const linhasHistorico = demonstracao.historico.map(item => {
+            const linha = document.createElement("tr");
+            const valores = [
+                item.servico,
+                profissional.nome,
+                item.data,
+                formatarMoeda.format(item.valor),
+                formatarMoeda.format(item.valor * percentualRemuneracao)
+            ];
+
+            valores.forEach((valor, indice) => {
+                const celula = document.createElement("td");
+                celula.textContent = valor;
+                if (indice >= 3) celula.className = "valor-coluna";
+                linha.appendChild(celula);
+            });
+
+            return linha;
+        });
+        document.getElementById("historico-servicos-profissional").replaceChildren(...linhasHistorico);
+        document.getElementById("historico-vazio-profissional").hidden = true;
+
+        const nome = document.getElementById("detalhe-nome-profissional");
+        const telefone = document.getElementById("detalhe-telefone-profissional");
+        const observacao = document.getElementById("detalhe-observacoes");
+        const modeloRemuneracao = modeloRemuneracaoDetalhes;
+        const porcentagem = document.getElementById("detalhe-porcentagem");
+        const btnSalvar = document.querySelector(".btn-salvar-alteracoes");
+        const formDetalhes = document.getElementById("form-detalhes-profissional");
+        const btnExcluir = document.querySelector(".btn-excluir-profissional");
+
+        // Excluir profissional
+        btnExcluir.addEventListener("click", async () => {
+            const confirmar = confirm(`Tem certeza que deseja excluir ${profissional.nome}?`);
+
+            if (!confirmar) return;
+
+            try {
+                const resposta = await fetch(`http://localhost:3000/profissionais/${profissional.id}`, {
+                    method: "DELETE",
+                    headers: {
+                        "Authorization": `Bearer ${localStorage.getItem("salonManager.token.v1")}`
+                    }
+                });
+
+                const resultado = await resposta.json();
+
+                if (resposta.status === 401) {
+                    localStorage.removeItem("salonManager.token.v1");
+                    window.location.href = "index.html";
+                    return;
+                }
+
+                if (!resposta.ok) {
+                    alert(resultado.mensagem || "Não foi possível excluir a profissional.");
+                    return;
+                }
+
+                alert(resultado.mensagem);
+                window.location.href = "professionals.html";
+
+            } catch (erro) {
+                console.error("Erro ao excluir profissional:", erro);
+                alert("Não foi possível conectar ao servidor.");
+            }
+        });
+
+        // Verifica se algum campo foi alterado
+        function verificarAlteracoes() {
+            const percentualRemuneracao = modeloRemuneracao.value === "integral"
+                ? 100
+                : Number(porcentagem.value);
+
+            if (
+                profissional.nome !== nome.value ||
+                profissional.telefone !== telefone.value ||
+                (profissional.observacao || "") !== observacao.value ||
+                Number(profissional.percentual_remuneracao) !== percentualRemuneracao
+            ) {
+                btnSalvar.classList.remove("inativo");
+                btnSalvar.disabled = false;
+            } else {
+                btnSalvar.classList.add("inativo");
+                btnSalvar.disabled = true;
+            }
+        }
+
+        // Compara sempre que algum campo é alterado
+        nome.addEventListener("input", verificarAlteracoes);
+
+        telefone.addEventListener("input", () => {
+            formatarTelefone(telefone);
+            verificarAlteracoes();
+        });
+
+        observacao.addEventListener("input", verificarAlteracoes);
+
+        modeloRemuneracao.addEventListener("change", () => {
+            campoPorcentagemDetalhes.hidden = modeloRemuneracao.value !== "personalizado";
+            verificarAlteracoes();
+        });
+
+        porcentagem.addEventListener("input", verificarAlteracoes);
+
+        // Salvar alterações
+        formDetalhes.addEventListener("submit", async (evento) => {
+            evento.preventDefault();
+
+            const percentualRemuneracao = modeloRemuneracao.value === "integral"
+                ? 100
+                : Number(porcentagem.value);
+
+            if (!nome.value.trim() || !telefone.value.trim()) {
+                alert("Preencha o nome e o telefone.");
+                return;
+            }
+
+            if (
+                !Number.isFinite(percentualRemuneracao) ||
+                percentualRemuneracao <= 0 ||
+                percentualRemuneracao > 100
+            ) {
+                alert("Informe uma porcentagem entre 0 e 100.");
+                return;
+            }
+
+            const dadosAtualizados = {
+                nome: nome.value.trim(),
+                telefone: telefone.value.trim(),
+                observacao: observacao.value.trim(),
+                percentual_remuneracao: percentualRemuneracao
+            };
+
+            btnSalvar.disabled = true;
+
+            try {
+                const resposta = await fetch(`http://localhost:3000/profissionais/${profissional.id}`, {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${localStorage.getItem("salonManager.token.v1")}`
+                    },
+                    body: JSON.stringify(dadosAtualizados)
+                });
+
+                if (resposta.status === 401) {
+                    localStorage.removeItem("salonManager.token.v1");
+                    window.location.href = "index.html";
+                    return;
+                }
+
+                const resultado = await resposta.json();
+
+                if (!resposta.ok) {
+                    alert(resultado.mensagem || "Não foi possível atualizar a profissional.");
+                    return;
+                }
+
+                alert(resultado.mensagem);
+
+                profissional.nome = dadosAtualizados.nome;
+                profissional.telefone = dadosAtualizados.telefone;
+                profissional.observacao = dadosAtualizados.observacao;
+                profissional.percentual_remuneracao = dadosAtualizados.percentual_remuneracao;
+
+            } catch (erro) {
+                console.error("Erro ao atualizar profissional:", erro);
+                alert("Não foi possível conectar ao servidor.");
+            } finally {
+                verificarAlteracoes();
+            }
+        });
+
+        // Preenche o formulário
+        function preencherFormulario() {
+            nome.value = profissional.nome;
+            telefone.value = profissional.telefone;
+            observacao.value = profissional.observacao || "";
+
+            const percentual = Number(profissional.percentual_remuneracao);
+
+            modeloRemuneracao.value = percentual === 100
+                ? "integral"
+                : "personalizado";
+
+            porcentagem.value = percentual;
+
+            campoPorcentagemDetalhes.hidden = percentual === 100;
+        }
+
+        preencherFormulario();
+        verificarAlteracoes();
     }
 })();
