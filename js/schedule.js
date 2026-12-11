@@ -22,6 +22,29 @@
     const valorParcela = document.getElementById("valorParcela");
     const resumoValor = document.getElementById("resumo-valor");
 
+    async function buscarAgendamentos() {
+        const token = localStorage.getItem("salonManager.token.v1");
+
+        const resposta = await fetch("http://localhost:3000/agendamentos", {
+            method: "GET",
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        });
+
+        if (resposta.status === 401) {
+            localStorage.removeItem("salonManager.token.v1");
+            window.location.href = "index.html";
+            return [];
+        }
+
+        if (!resposta.ok) {
+            throw new Error("Erro ao carregar agendamentos.");
+        }
+
+        return await resposta.json();
+    }
+
     function lerValor(texto) {
         const valorLimpo = texto.trim().replace(/[^\d,.-]/g, "");
         const valorNormalizado = valorLimpo.includes(",")
@@ -81,9 +104,10 @@
         return {
             id: atendimento.dataset.id || `agenda-inicial-${indice + 1}`,
             data: atendimento.dataset.data || dataLocalAtual(),
-            horario: linha.querySelector(".linha-hora p").textContent.trim(),
+            horario_inicio: atendimento.dataset.horarioInicio,
+            horario_fim: atendimento.dataset.horarioFim,
             cliente: atendimento.querySelector(".cliente").textContent.trim(),
-            status: atendimento.dataset.status || "naoiniciado",
+            status: atendimento.dataset.status || "nao_iniciado",
             valor: atendimento.dataset.valor || "",
             observacoes: atendimento.dataset.observacoes || "",
             formaPagamento: atendimento.dataset.formaPagamento || "",
@@ -124,7 +148,7 @@
         }
 
         const registros = JSON.parse(dados);
-        const statusValidos = ["naoiniciado", "emandamento", "concluido"];
+        const statusValidos = ["nao_iniciado", "em_andamento", "concluido"];
         if (!Array.isArray(registros) || registros.some(registro =>
             !registro
             || typeof registro.id !== "string"
@@ -143,13 +167,15 @@
         const horario = document.createElement("div");
         horario.classList.add("linha-hora");
         const horarioTexto = document.createElement("p");
-        horarioTexto.textContent = registro.horario;
+        horarioTexto.textContent = `${registro.horario_inicio} - ${registro.horario_fim}`;
         horario.appendChild(horarioTexto);
 
         const atendimento = document.createElement("div");
         atendimento.classList.add("linha-cliente");
         atendimento.dataset.id = registro.id;
         atendimento.dataset.data = registro.data;
+        atendimento.dataset.horarioInicio = registro.horario_inicio;
+        atendimento.dataset.horarioFim = registro.horario_fim;
         atendimento.dataset.status = registro.status;
         atendimento.dataset.valor = registro.valor;
         atendimento.dataset.observacoes = registro.observacoes;
@@ -266,11 +292,11 @@
 
             const statusAtual = agendamento.dataset.status;
 
-            if (statusAtual === "naoiniciado") {
-                agendamento.dataset.status = "emandamento";
+            if (statusAtual === "nao_iniciado") {
+                agendamento.dataset.status = "em_andamento";
                 atualizarStatus(agendamento, botaoStatus);
                 salvarAgendamentos();
-            } else if (statusAtual === "emandamento") {
+            } else if (statusAtual === "em_andamento") {
                 agendamentoAtual = agendamento;
                 preencherResumoCobranca(agendamento);
                 overlayCobranca.classList.add("abrir");
@@ -330,8 +356,8 @@
     function atualizarStatus(agendamento, botao) {
         const status = agendamento.dataset.status;
         agendamento.classList.remove(
-            "naoiniciado",
-            "emandamento",
+            "nao_iniciado",
+            "em_andamento",
             "concluido"
         );
 
@@ -340,11 +366,11 @@
 
         switch (status) {
 
-            case "naoiniciado":
+            case "nao_iniciado":
                 botao.innerText = "Iniciar procedimento";
                 break;
 
-            case "emandamento":
+            case "em_andamento":
                 botao.innerText = "Abrir cobrança";
                 break;
 
@@ -354,15 +380,29 @@
         }
     }
 
-    agendamentos = lerAgendamentos();
-    agenda.querySelectorAll(".linha-agenda").forEach(linha => linha.remove());
-    agendamentos.forEach(registro => {
-        const linha = criarLinhaAgenda(registro);
-        agenda.appendChild(linha);
-        const atendimento = linha.querySelector(".linha-cliente");
-        atendimento.classList.add(atendimento.dataset.status);
-        atualizarStatus(atendimento, atendimento.querySelector(".btn-status"));
-    });
+    async function carregarAgendamentos() {
+        try {
+            agendamentos = await buscarAgendamentos();
+
+            agenda.querySelectorAll(".linha-agenda").forEach(linha => linha.remove());
+
+            agendamentos.forEach(registro => {
+                const linha = criarLinhaAgenda(registro);
+                agenda.appendChild(linha);
+
+                const atendimento = linha.querySelector(".linha-cliente");
+                atendimento.classList.add(atendimento.dataset.status);
+                atualizarStatus(atendimento, atendimento.querySelector(".btn-status"));
+            });
+
+            filtrarDataAgenda();
+
+        } catch (erro) {
+            console.error("Erro ao carregar agendamentos:", erro);
+        }
+    }
+
+    carregarAgendamentos();
 
     function atualizarDataSelecionada(data) {
         if (!data) return;
@@ -575,7 +615,7 @@
             ["Cliente", dados.cliente],
             ["Profissional", dados.profissional],
             ["Data", dados.data],
-            ["Horário", dados.horario.replace(":", "h")],
+            ["Horário", `${dados.horarioInicio.replace(":", "h")} - ${dados.horarioFim.replace(":", "h")}`],
             ["Valor pago", dados.valor || "Valor não registrado"],
             ["Forma de pagamento", dados.formaPagamento],
             ["Observações", dados.observacoes || "Nenhuma observação registrada", "item-relatorio-observacoes"]
@@ -609,7 +649,8 @@
             .map(no => no.textContent)
             .join("")
             .trim();
-        const horario = agendamento.closest(".linha-agenda").querySelector(".linha-hora p").textContent.trim();
+        const horarioInicio = agendamento.dataset.horarioInicio;
+        const horarioFim = agendamento.dataset.horarioFim;
         const data = agendamento.dataset.data || dataLocalAtual();
         const dataFormatada = new Date(`${data}T00:00:00`).toLocaleDateString("pt-BR");
         const valor = agendamento.dataset.valor || "";
@@ -644,11 +685,11 @@
             ? `${formaPagamentoRegistrada} (${agendamento.dataset.parcelas}x)`
             : formaPagamentoRegistrada;
 
-        document.getElementById("titulo-edt-agendamento").textContent =
-            somenteLeitura ? "Atendimento concluído" : "Detalhes do atendimento";
+        document.getElementById("titulo-edt-agendamento").textContent = somenteLeitura ? "Atendimento concluído" : "Detalhes do atendimento";
         document.getElementById("edt-cliente").value = cliente;
         document.getElementById("edt-data").value = data;
-        document.getElementById("edt-horario").value = horario;
+        document.getElementById("edt-horario").value = horarioInicio;
+        document.getElementById("edt-horario-fim").value = horarioFim;
         document.getElementById("edt-valor").value = valor;
         document.getElementById("edt-observacoes").value = observacoes;
         definirProcedimentos(procedimentos, somenteLeitura, atribuicoes);
@@ -657,7 +698,8 @@
             procedimentos: atribuicoes,
             profissional,
             data: dataFormatada,
-            horario,
+            horarioInicio,
+            horarioFim,
             valor,
             formaPagamento: formaPagamentoRelatorio,
             observacoes
@@ -666,15 +708,15 @@
         formEdtAgendamento.querySelectorAll("input, select, textarea").forEach(campo => {
             campo.disabled = somenteLeitura;
         });
-        const dadosFixosEmAndamento = status === "emandamento";
-        ["edt-cliente", "edt-data", "edt-horario"].forEach(id => {
+        const dadosFixosEmAndamento = status === "em_andamento";
+        ["edt-cliente", "edt-data", "edt-horario", "edt-horario-fim"].forEach(id => {
             document.getElementById(id).disabled = somenteLeitura || dadosFixosEmAndamento;
         });
         camposEdtAgendamento.hidden = somenteLeitura;
         relatorioAtendimento.hidden = !somenteLeitura;
         acoesEdtAgendamento.hidden = somenteLeitura;
         adicionarProcedimentoEdt.hidden = somenteLeitura;
-        botaoExcluirAtendimento.hidden = status !== "naoiniciado";
+        botaoExcluirAtendimento.hidden = status !== "nao_iniciado";
         botaoCancelarEdt.hidden = somenteLeitura;
         botaoSalvarEdt.hidden = somenteLeitura;
     }
@@ -690,7 +732,8 @@
 
         const cliente = document.getElementById("edt-cliente").value.trim();
         const data = document.getElementById("edt-data").value;
-        const horario = document.getElementById("edt-horario").value;
+        const horarioInicio = document.getElementById("edt-horario").value;
+        const horarioFim = document.getElementById("edt-horario-fim").value;
         const valor = document.getElementById("edt-valor").value.trim();
         const observacoes = document.getElementById("edt-observacoes").value.trim();
         const procedimentos = Array.from(listaProcedimentosEdt.querySelectorAll(".item-procedimento"))
@@ -711,8 +754,11 @@
             document.createTextNode(resumoProfissionais(procedimentos))
         );
 
-        agendamentoEmEdicao.closest(".linha-agenda").querySelector(".linha-hora p").textContent = horario;
+        agendamentoEmEdicao.closest(".linha-agenda").querySelector(".linha-hora p").textContent =
+            `${horarioInicio} - ${horarioFim}`;
         agendamentoEmEdicao.dataset.data = data;
+        agendamentoEmEdicao.dataset.horarioInicio = horarioInicio;
+        agendamentoEmEdicao.dataset.horarioFim = horarioFim;
         agendamentoEmEdicao.dataset.valor = valor;
         agendamentoEmEdicao.dataset.observacoes = observacoes;
         agendamentoEmEdicao.dataset.professionalAssignments = JSON.stringify(procedimentos);

@@ -29,8 +29,8 @@
         <div class="descricao">
             <div class="legenda-status-agenda">
                 <div class="concluido"></div>Concluído
-                <div class="emandamento"></div>Em andamento
-                <div class="naoiniciado"></div>Não iniciado
+                <div class="em_andamento"></div>Em andamento
+                <div class="nao_iniciado"></div>Não iniciado
             </div>
             <div class="navegacao-agenda-data" aria-label="Navegar entre datas da agenda">
                 <button class="btn-dia-agenda" id="dia-anterior" type="button" aria-label="Dia anterior">
@@ -45,17 +45,17 @@
 
         <div class="agenda">
             <div class="header-agenda">
-                <p class="titulo hora-titulo">Hora</p>
+                <p class="titulo hora-titulo">Horário</p>
                 <p class="titulo agendamento-titulo">Agendamento</p>
             </div>
             <p class="agenda-vazia" id="agenda-vazia" hidden>Nenhum agendamento nesta data.</p>
 
             <div class="linha-agenda">
                 <div class="linha-hora">
-                    <p>00:00</p>
+                    <p>09:00 - 10:00</p>
                 </div>
 
-                <div class="linha-cliente" data-status="naoiniciado">
+                <div class="linha-cliente" data-status="nao_iniciado" data-horario-inicio="09:00" data-horario-fim="10:00">
 
                     <div class="info-agendamento">
                         <p class="cliente">Maria da Silva</p>
@@ -83,7 +83,7 @@
                     <p>00:00</p>
                 </div>
 
-                <div class="linha-cliente" data-status="naoiniciado">
+                <div class="linha-cliente" data-status="nao_iniciado">
 
                     <div class="info-agendamento">
                         <p class="cliente">Cliente</p>
@@ -111,7 +111,7 @@
                     <p>00:00</p>
                 </div>
 
-                <div class="linha-cliente" data-status="naoiniciado">
+                <div class="linha-cliente" data-status="nao_iniciado">
 
                     <div class="info-agendamento">
                         <p class="cliente">Cliente</p>
@@ -139,7 +139,7 @@
                     <p>00:00</p>
                 </div>
 
-                <div class="linha-cliente" data-status="naoiniciado">
+                <div class="linha-cliente" data-status="nao_iniciado">
 
                     <div class="info-agendamento">
                         <p class="cliente">Cliente</p>
@@ -167,7 +167,7 @@
                     <p>00:00</p>
                 </div>
 
-                <div class="linha-cliente" data-status="naoiniciado">
+                <div class="linha-cliente" data-status="nao_iniciado">
 
                     <div class="info-agendamento">
                         <p class="cliente">Cliente</p>
@@ -195,7 +195,7 @@
                     <p>00:00</p>
                 </div>
 
-                <div class="linha-cliente" data-status="naoiniciado">
+                <div class="linha-cliente" data-status="nao_iniciado">
 
                     <div class="info-agendamento">
                         <p class="cliente">Cliente</p>
@@ -323,14 +323,19 @@
                 </div>
 
                 <div class="linha-form">
-
                     <div class="campo">
-                        <label>Data</label>
+                        <label for="data-agendamento">Data</label>
                         <input type="date" id="data-agendamento" required>
                     </div>
+
                     <div class="campo">
-                        <label>Horário</label>
-                        <input type="time" id="horario-agendamento">
+                        <label for="horario-agendamento">Horário de início</label>
+                        <input type="time" id="horario-agendamento" required>
+                    </div>
+
+                    <div class="campo">
+                        <label for="horario-fim-agendamento">Horário de término</label>
+                        <input type="time" id="horario-fim-agendamento" required>
                     </div>
                 </div>
 
@@ -340,7 +345,8 @@
                 </div>
                 <div class="campo">
                     <label>Observações</label>
-                    <textarea id="observacoes-agendamento" rows="4" placeholder="Digite alguma observação..."></textarea>
+                    <textarea id="observacoes-agendamento" rows="4"
+                        placeholder="Digite alguma observação..."></textarea>
                 </div>
                 <div class="acoes">
                     <button type="button" class="cancelar">
@@ -383,9 +389,15 @@
                             <label for="edt-data">Data</label>
                             <input type="date" id="edt-data" required>
                         </div>
+
                         <div class="campo">
-                            <label for="edt-horario">Horário</label>
+                            <label for="edt-horario">Horário de início</label>
                             <input type="time" id="edt-horario" required>
+                        </div>
+
+                        <div class="campo">
+                            <label for="edt-horario-fim">Horário de término</label>
+                            <input type="time" id="edt-horario-fim" required>
                         </div>
                     </div>
 
