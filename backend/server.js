@@ -5,6 +5,7 @@ import usersRoutes from './routes/users.js';
 import conexao from './config/db.js';
 import cors from 'cors'; // Permite que o frontend acesse o backend mesmo estando em outra porta.
 import professionalsRoutes from './routes/professionals.js'; 
+import schedulesRoutes from './routes/schedules.js';
 
 const app = express();
 
@@ -20,6 +21,7 @@ const PORT = 3000;
 
 app.use(clientsRoutes); // registra as rotas de clientes
 app.use(professionalsRoutes); // registra as rotas de profissionais
+app.use(schedulesRoutes); // registra as rotas de agendamentos
 
 app.get('/', (req, res) => {
     res.send('API funcionando!');

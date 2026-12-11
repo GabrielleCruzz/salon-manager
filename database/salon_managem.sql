@@ -78,7 +78,8 @@ CREATE TABLE agendamento (
     id_salao INT NOT NULL,
     id_cliente INT NOT NULL,
     data DATE NOT NULL,
-    horario TIME NOT NULL,
+    horario_inicio TIME NOT NULL,
+    horario_fim TIME NOT NULL,
     valor_total DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     status ENUM(
         'nao_iniciado',
@@ -112,6 +113,7 @@ CREATE TABLE agendamento_servico (
     id_profissional INT NOT NULL,
     nome_procedimento VARCHAR(150) NOT NULL,
     valor DECIMAL(10,2) NOT NULL,
+    percentual_remuneracao DECIMAL(5,2) NOT NULL DEFAULT 100.00,
 
     CONSTRAINT fk_servico_agendamento
         FOREIGN KEY (id_agendamento, id_salao)
