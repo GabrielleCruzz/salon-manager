@@ -5,7 +5,7 @@ COLLATE utf8mb4_unicode_ci;
 
 USE salon_manager;
 
--- 1. salao
+-- 1. SALAO
 CREATE TABLE salao (
     id_salao INT AUTO_INCREMENT PRIMARY KEY,
     nome VARCHAR(150) NOT NULL,
@@ -34,7 +34,7 @@ CREATE TABLE cliente (
 ) ENGINE=InnoDB;
 
 
--- 3. profissional
+-- 3. PROFISSIONAL
 CREATE TABLE profissional (
     id_profissional INT AUTO_INCREMENT PRIMARY KEY,
     id_salao INT NOT NULL,
@@ -81,10 +81,13 @@ CREATE TABLE agendamento (
     horario_inicio TIME NOT NULL,
     horario_fim TIME NOT NULL,
     valor_total DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    percentual_sinal DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+    valor_sinal DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     status ENUM(
         'nao_iniciado',
         'em_andamento',
-        'concluido'
+        'concluido',
+        'cancelado'
     ) NOT NULL DEFAULT 'nao_iniciado',
     observacao TEXT NULL,
 
@@ -143,14 +146,14 @@ CREATE TABLE conta (
     status ENUM(
         'pendente',
         'parcial',
-        'quitado'
+        'quitado',
+        'encerrado',
+        'devolucao_pendente'
     ) NOT NULL DEFAULT 'pendente',
-
     CONSTRAINT fk_conta_agendamento
         FOREIGN KEY (id_agendamento)
         REFERENCES agendamento(id_agendamento)
-        ON DELETE RESTRICT
-        ON UPDATE CASCADE
+        ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
 
@@ -159,6 +162,7 @@ CREATE TABLE recebimento (
     id_recebimento INT AUTO_INCREMENT PRIMARY KEY,
     id_conta INT NOT NULL,
     valor DECIMAL(10,2) NOT NULL,
+    tipo ENUM('sinal', 'pagamento') NOT NULL DEFAULT 'pagamento',
     data_recebimento DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     forma_pagamento ENUM(
         'pix',
@@ -168,6 +172,26 @@ CREATE TABLE recebimento (
     ) NOT NULL,
 
     CONSTRAINT fk_recebimento_conta
+        FOREIGN KEY (id_conta)
+        REFERENCES conta(id_conta)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+
+-- 9. DEVOLUCAO
+CREATE TABLE devolucao (
+    id_devolucao INT AUTO_INCREMENT PRIMARY KEY,
+    id_conta INT NOT NULL,
+    valor DECIMAL(10,2) NOT NULL,
+    status ENUM(
+        'pendente',
+        'realizada'
+    ) NOT NULL DEFAULT 'pendente',
+    data_criacao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    data_devolucao DATETIME NULL,
+
+    CONSTRAINT fk_devolucao_conta
         FOREIGN KEY (id_conta)
         REFERENCES conta(id_conta)
         ON DELETE RESTRICT
