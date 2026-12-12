@@ -1117,4 +1117,232 @@ router.put('/agendamentos/:id', autenticar, async (req, res) => {
 });
 
 
+// Registrar devolução como realizada
+router.patch('/devolucoes/:id/realizar', autenticar, async (req, res) => {
+    let conexaoDB;
+    let transacaoIniciada = false;
+
+    try {
+        const { id } = req.params;
+        const idSalao = req.usuario.id_salao;
+
+        // Validar ID da devolução
+        if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
+            return res.status(400).json({
+                mensagem: 'ID da devolução inválido.'
+            });
+        }
+
+        conexaoDB = await conexao.getConnection();
+
+        await conexaoDB.beginTransaction();
+        transacaoIniciada = true;
+
+        // Localizar a devolução e identificar seu agendamento
+        const [registros] = await conexaoDB.execute(
+            `SELECT d.id_conta, c.id_agendamento
+             FROM devolucao d
+             INNER JOIN conta c
+                ON c.id_conta = d.id_conta
+             INNER JOIN agendamento a
+                ON a.id_agendamento = c.id_agendamento
+             WHERE d.id_devolucao = ?
+             AND a.id_salao = ?`,
+            [id, idSalao]
+        );
+
+        if (registros.length === 0) {
+            await conexaoDB.rollback();
+            transacaoIniciada = false;
+
+            return res.status(404).json({
+                mensagem: 'Devolução não encontrada.'
+            });
+        }
+
+        const { id_conta, id_agendamento } = registros[0];
+
+        // Bloquear agendamento
+        const [agendamentos] = await conexaoDB.execute(
+            `SELECT status, valor_total
+             FROM agendamento
+             WHERE id_agendamento = ?
+             AND id_salao = ?
+             FOR UPDATE`,
+            [id_agendamento, idSalao]
+        );
+
+        if (agendamentos.length === 0) {
+            throw new Error('Agendamento da devolução não encontrado.');
+        }
+
+        const agendamento = agendamentos[0];
+
+        // Bloquear conta
+        const [contas] = await conexaoDB.execute(
+            `SELECT id_conta
+             FROM conta
+             WHERE id_conta = ?
+             AND id_agendamento = ?
+             FOR UPDATE`,
+            [id_conta, id_agendamento]
+        );
+
+        if (contas.length === 0) {
+            throw new Error('Conta da devolução não encontrada.');
+        }
+
+        // Bloquear devoluções da conta
+        const [devolucoes] = await conexaoDB.execute(
+            `SELECT id_devolucao, status
+             FROM devolucao
+             WHERE id_conta = ?
+             ORDER BY id_devolucao
+             FOR UPDATE`,
+            [id_conta]
+        );
+
+        const devolucaoAtual = devolucoes.find(
+            devolucao => Number(devolucao.id_devolucao) === Number(id)
+        );
+
+        if (!devolucaoAtual) {
+            throw new Error('Devolução não encontrada na conta.');
+        }
+
+        // Impedir que uma devolução seja realizada duas vezes
+        if (devolucaoAtual.status === 'realizada') {
+            await conexaoDB.rollback();
+            transacaoIniciada = false;
+
+            return res.status(400).json({
+                mensagem: 'Esta devolução já foi realizada.'
+            });
+        }
+
+        // Registrar a devolução efetivamente realizada
+        await conexaoDB.execute(
+            `UPDATE devolucao
+             SET status = 'realizada',
+                 data_devolucao = NOW()
+             WHERE id_devolucao = ?
+             AND id_conta = ?
+             AND status = 'pendente'`,
+            [id, id_conta]
+        );
+
+        // Verificar se ainda existem outras devoluções pendentes
+        const possuiOutrasPendentes = devolucoes.some(
+            devolucao =>
+                Number(devolucao.id_devolucao) !== Number(id) &&
+                devolucao.status === 'pendente'
+        );
+
+        let novoStatusConta;
+
+        if (possuiOutrasPendentes) {
+
+            // Manter a conta aguardando as demais devoluções
+            novoStatusConta = 'devolucao_pendente';
+
+        } else if (agendamento.status === 'cancelado') {
+
+            // Agendamento cancelado não volta a gerar valores a receber
+            novoStatusConta = 'encerrado';
+
+        } else {
+
+            // Consultar totais financeiros atualizados
+            const [financeiro] = await conexaoDB.execute(
+                `SELECT
+                    COALESCE((
+                        SELECT SUM(valor)
+                        FROM recebimento
+                        WHERE id_conta = ?
+                    ), 0) AS total_recebido,
+
+                    COALESCE((
+                        SELECT SUM(valor)
+                        FROM devolucao
+                        WHERE id_conta = ?
+                        AND status = 'realizada'
+                    ), 0) AS total_devolvido`,
+                [id_conta, id_conta]
+            );
+
+            const totalRecebido = Number(
+                financeiro[0].total_recebido
+            );
+
+            const totalDevolvido = Number(
+                financeiro[0].total_devolvido
+            );
+
+            const valorLiquidoRecebido = Math.round(
+                (totalRecebido - totalDevolvido) * 100
+            );
+
+            const valorTotal = Math.round(
+                Number(agendamento.valor_total) * 100
+            );
+
+            if (valorLiquidoRecebido < 0) {
+                throw new Error(
+                    'O total devolvido ultrapassa o total recebido.'
+                );
+            }
+
+            if (valorLiquidoRecebido === 0) {
+                novoStatusConta = 'pendente';
+            } else if (valorLiquidoRecebido < valorTotal) {
+                novoStatusConta = 'parcial';
+            } else {
+                novoStatusConta = 'quitado';
+            }
+        }
+
+        // Atualizar situação financeira da conta
+        await conexaoDB.execute(
+            `UPDATE conta
+             SET status = ?
+             WHERE id_conta = ?`,
+            [novoStatusConta, id_conta]
+        );
+
+        await conexaoDB.commit();
+        transacaoIniciada = false;
+
+        return res.status(200).json({
+            mensagem: 'Devolução registrada como realizada.',
+            id_devolucao: Number(id),
+            status: 'realizada',
+            status_conta: novoStatusConta
+        });
+
+    } catch (erro) {
+
+        if (transacaoIniciada) {
+            try {
+                await conexaoDB.rollback();
+            } catch (erroRollback) {
+                console.error('Erro ao desfazer transação:', erroRollback);
+            }
+        }
+
+        console.error('Erro ao realizar devolução:', erro);
+
+        return res.status(500).json({
+            mensagem: 'Erro interno ao registrar a devolução.'
+        });
+
+    } finally {
+
+        if (conexaoDB) {
+            conexaoDB.release();
+        }
+    }
+});
+
+
+
 export default router;
