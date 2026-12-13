@@ -1117,6 +1117,330 @@ router.put('/agendamentos/:id', autenticar, async (req, res) => {
 });
 
 
+
+router.delete('/agendamentos/:id', autenticar, async (req, res) => {
+    const idAgendamento = Number(req.params.id);
+    const idSalao = req.usuario.id_salao;
+
+    if (!Number.isInteger(idAgendamento) || idAgendamento <= 0) {
+        return res.status(400).json({
+            mensagem: 'ID do agendamento inválido.'
+        });
+    }
+
+    let conexaoDB;
+    let transacaoIniciada = false;
+
+    try {
+        conexaoDB = await conexao.getConnection();
+
+        await conexaoDB.beginTransaction();
+        transacaoIniciada = true;
+
+        // Bloqueia o agendamento para impedir alterações concorrentes.
+        const [agendamentos] = await conexaoDB.execute(`
+            SELECT id_agendamento, status
+            FROM agendamento
+            WHERE id_agendamento = ?
+              AND id_salao = ?
+            FOR UPDATE
+        `, [idAgendamento, idSalao]);
+
+        if (agendamentos.length === 0) {
+            await conexaoDB.rollback();
+            transacaoIniciada = false;
+
+            return res.status(404).json({
+                mensagem: 'Agendamento não encontrado.'
+            });
+        }
+
+        const agendamento = agendamentos[0];
+
+        if (agendamento.status !== 'nao_iniciado') {
+            await conexaoDB.rollback();
+            transacaoIniciada = false;
+
+            return res.status(400).json({
+                mensagem: 'Somente agendamentos não iniciados podem ser excluídos.'
+            });
+        }
+
+        // Bloqueia a conta para proteger a operação financeira.
+        const [contas] = await conexaoDB.execute(`
+            SELECT id_conta
+            FROM conta
+            WHERE id_agendamento = ?
+            FOR UPDATE
+        `, [idAgendamento]);
+
+        if (contas.length === 0) {
+            await conexaoDB.rollback();
+            transacaoIniciada = false;
+
+            return res.status(400).json({
+                mensagem: 'Não foi possível localizar a conta do agendamento.'
+            });
+        }
+
+        const idConta = contas[0].id_conta;
+
+        // Verifica se existe algum recebimento.
+        const [recebimentos] = await conexaoDB.execute(`
+            SELECT id_recebimento
+            FROM recebimento
+            WHERE id_conta = ?
+            LIMIT 1
+            FOR UPDATE
+        `, [idConta]);
+
+        if (recebimentos.length > 0) {
+            await conexaoDB.rollback();
+            transacaoIniciada = false;
+
+            return res.status(400).json({
+                mensagem: 'Este agendamento possui recebimentos e não pode ser excluído. Registre o cancelamento.'
+            });
+        }
+
+        // Preserva o histórico de devoluções.
+        const [devolucoes] = await conexaoDB.execute(`
+            SELECT id_devolucao
+            FROM devolucao
+            WHERE id_conta = ?
+            LIMIT 1
+            FOR UPDATE
+        `, [idConta]);
+
+        if (devolucoes.length > 0) {
+            await conexaoDB.rollback();
+            transacaoIniciada = false;
+
+            return res.status(400).json({
+                mensagem: 'Este agendamento possui devoluções registradas e não pode ser excluído.'
+            });
+        }
+
+        // A conta precisa ser excluída antes do agendamento
+        // por causa da chave estrangeira.
+        await conexaoDB.execute(`
+            DELETE FROM conta
+            WHERE id_conta = ?
+        `, [idConta]);
+
+        const [resultado] = await conexaoDB.execute(`
+            DELETE FROM agendamento
+            WHERE id_agendamento = ?
+              AND id_salao = ?
+        `, [idAgendamento, idSalao]);
+
+        if (resultado.affectedRows !== 1) {
+            throw new Error('Não foi possível excluir o agendamento.');
+        }
+
+        await conexaoDB.commit();
+        transacaoIniciada = false;
+
+        return res.status(200).json({
+            mensagem: 'Agendamento excluído com sucesso.'
+        });
+
+    } catch (erro) {
+        if (transacaoIniciada && conexaoDB) {
+            try {
+                await conexaoDB.rollback();
+            } catch (erroRollback) {
+                console.error('Erro ao desfazer exclusão do agendamento:', erroRollback);
+            }
+        }
+
+        console.error('Erro ao excluir agendamento:', erro);
+
+        return res.status(500).json({
+            mensagem: 'Erro interno ao excluir agendamento.'
+        });
+
+    } finally {
+        if (conexaoDB) {
+            conexaoDB.release();
+        }
+    }
+});
+
+// Iniciar agendamento
+router.post('/agendamentos/:id/iniciar', autenticar, async (req, res) => {
+    let conexaoDB;
+    let transacaoIniciada = false;
+
+    try {
+        const idAgendamento = Number(req.params.id);
+        const idSalao = req.usuario.id_salao;
+
+        if (!Number.isInteger(idAgendamento) || idAgendamento <= 0) {
+            return res.status(400).json({
+                mensagem: 'ID do agendamento inválido.'
+            });
+        }
+
+        conexaoDB = await conexao.getConnection();
+
+        await conexaoDB.beginTransaction();
+        transacaoIniciada = true;
+
+        const [agendamentos] = await conexaoDB.execute(
+            `SELECT id_agendamento, status
+             FROM agendamento
+             WHERE id_agendamento = ?
+             AND id_salao = ?
+             FOR UPDATE`,
+            [idAgendamento, idSalao]
+        );
+
+        if (agendamentos.length === 0) {
+            await conexaoDB.rollback();
+            transacaoIniciada = false;
+
+            return res.status(404).json({
+                mensagem: 'Agendamento não encontrado.'
+            });
+        }
+
+        if (agendamentos[0].status !== 'nao_iniciado') {
+            await conexaoDB.rollback();
+            transacaoIniciada = false;
+
+            return res.status(400).json({
+                mensagem: 'Somente agendamentos não iniciados podem ser iniciados.'
+            });
+        }
+
+        await conexaoDB.execute(
+            `UPDATE agendamento
+             SET status = 'em_andamento'
+             WHERE id_agendamento = ?
+             AND id_salao = ?
+             AND status = 'nao_iniciado'`,
+            [idAgendamento, idSalao]
+        );
+
+        await conexaoDB.commit();
+        transacaoIniciada = false;
+
+        return res.status(200).json({
+            mensagem: 'Agendamento iniciado com sucesso.',
+            id_agendamento: idAgendamento,
+            status: 'em_andamento'
+        });
+
+    } catch (erro) {
+        if (transacaoIniciada && conexaoDB) {
+            try {
+                await conexaoDB.rollback();
+            } catch (erroRollback) {
+                console.error('Erro ao desfazer início do agendamento:', erroRollback);
+            }
+        }
+
+        console.error('Erro ao iniciar agendamento:', erro);
+
+        return res.status(500).json({
+            mensagem: 'Erro interno ao iniciar agendamento.'
+        });
+
+    } finally {
+        if (conexaoDB) {
+            conexaoDB.release();
+        }
+    }
+});
+
+// Concluir agendamento
+router.post('/agendamentos/:id/concluir', autenticar, async (req, res) => {
+    let conexaoDB;
+    let transacaoIniciada = false;
+
+    try {
+        const idAgendamento = Number(req.params.id);
+        const idSalao = req.usuario.id_salao;
+
+        if (!Number.isInteger(idAgendamento) || idAgendamento <= 0) {
+            return res.status(400).json({
+                mensagem: 'ID do agendamento inválido.'
+            });
+        }
+
+        conexaoDB = await conexao.getConnection();
+
+        await conexaoDB.beginTransaction();
+        transacaoIniciada = true;
+
+        const [agendamentos] = await conexaoDB.execute(
+            `SELECT id_agendamento, status
+             FROM agendamento
+             WHERE id_agendamento = ?
+             AND id_salao = ?
+             FOR UPDATE`,
+            [idAgendamento, idSalao]
+        );
+
+        if (agendamentos.length === 0) {
+            await conexaoDB.rollback();
+            transacaoIniciada = false;
+
+            return res.status(404).json({
+                mensagem: 'Agendamento não encontrado.'
+            });
+        }
+
+        if (agendamentos[0].status !== 'em_andamento') {
+            await conexaoDB.rollback();
+            transacaoIniciada = false;
+
+            return res.status(400).json({
+                mensagem: 'Somente agendamentos em andamento podem ser concluídos.'
+            });
+        }
+
+        await conexaoDB.execute(
+            `UPDATE agendamento
+             SET status = 'concluido'
+             WHERE id_agendamento = ?
+             AND id_salao = ?
+             AND status = 'em_andamento'`,
+            [idAgendamento, idSalao]
+        );
+
+        await conexaoDB.commit();
+        transacaoIniciada = false;
+
+        return res.status(200).json({
+            mensagem: 'Agendamento concluído com sucesso.',
+            id_agendamento: idAgendamento,
+            status: 'concluido'
+        });
+
+    } catch (erro) {
+        if (transacaoIniciada && conexaoDB) {
+            try {
+                await conexaoDB.rollback();
+            } catch (erroRollback) {
+                console.error('Erro ao desfazer conclusão do agendamento:', erroRollback);
+            }
+        }
+
+        console.error('Erro ao concluir agendamento:', erro);
+
+        return res.status(500).json({
+            mensagem: 'Erro interno ao concluir agendamento.'
+        });
+
+    } finally {
+        if (conexaoDB) {
+            conexaoDB.release();
+        }
+    }
+});
+
 // Registrar devolução como realizada
 router.patch('/devolucoes/:id/realizar', autenticar, async (req, res) => {
     let conexaoDB;
@@ -1342,7 +1666,5 @@ router.patch('/devolucoes/:id/realizar', autenticar, async (req, res) => {
         }
     }
 });
-
-
 
 export default router;
