@@ -1,10 +1,297 @@
 import { Router } from 'express';
-import autenticar from '../middleware/autenticar.js'; // importa a função que valida os tokens de acesso
-import conexao from '../config/db.js'; // conexão com o banco
+import autenticar from '../middleware/autenticar.js';
+import conexao from '../config/db.js';
 
 const router = Router();
 
-// listar agendamentos
+const VALOR_MAXIMO_CENTAVOS = 9_999_999_999;
+const FORMAS_PAGAMENTO = new Set([
+    'pix',
+    'dinheiro',
+    'cartao_credito',
+    'cartao_debito'
+]);
+
+class ErroRequisicao extends Error {
+    constructor(status, mensagem) {
+        super(mensagem);
+        this.status = status;
+    }
+}
+
+function rejeitar(status, mensagem) {
+    throw new ErroRequisicao(status, mensagem);
+}
+
+function dataValida(data) {
+    if (typeof data !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data)) {
+        return false;
+    }
+
+    const [ano, mes, dia] = data.split('-').map(Number);
+
+    if (ano < 1000) return false;
+
+    const convertida = new Date(Date.UTC(ano, mes - 1, dia));
+
+    return (
+        convertida.getUTCFullYear() === ano &&
+        convertida.getUTCMonth() === mes - 1 &&
+        convertida.getUTCDate() === dia
+    );
+}
+
+function horarioValido(horario) {
+    return (
+        typeof horario === 'string' &&
+        /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(horario)
+    );
+}
+
+function horarioEmSegundos(horario) {
+    const [horas, minutos, segundos = 0] = horario.split(':').map(Number);
+    return horas * 3600 + minutos * 60 + segundos;
+}
+
+// Converte valores enviados como número em centavos sem arredondar valores
+// que tenham mais de duas casas decimais.
+function valorParaCentavos(valor, permitirZero = true) {
+    if (typeof valor !== 'number' || !Number.isFinite(valor)) {
+        return null;
+    }
+
+    if (valor < 0 || (!permitirZero && valor === 0)) {
+        return null;
+    }
+
+    const escalado = valor * 100;
+    const centavos = Math.round(escalado);
+
+    if (
+        !Number.isSafeInteger(centavos) ||
+        centavos > VALOR_MAXIMO_CENTAVOS ||
+        Math.abs(escalado - centavos) > 0.00001
+    ) {
+        return null;
+    }
+
+    return centavos;
+}
+
+// percentual DECIMAL(5,2): 10,25% é representado por 1025 pontos-base.
+function percentualParaPontosBase(percentual) {
+    if (
+        typeof percentual !== 'number' ||
+        !Number.isFinite(percentual) ||
+        percentual < 0 ||
+        percentual > 100
+    ) {
+        return null;
+    }
+
+    const escalado = percentual * 100;
+    const pontosBase = Math.round(escalado);
+
+    if (Math.abs(escalado - pontosBase) > 0.000001) {
+        return null;
+    }
+
+    return pontosBase;
+}
+
+function decimalBancoParaCentavos(valor) {
+    const numero = Number(valor);
+
+    if (!Number.isFinite(numero)) {
+        throw new Error('Valor monetário inválido retornado pelo banco.');
+    }
+
+    return Math.round(numero * 100);
+}
+
+function centavosParaDecimal(centavos) {
+    return centavos / 100;
+}
+
+function validarPeriodo(data, horarioInicio, horarioFim) {
+    if (!dataValida(data)) rejeitar(400, 'Data inválida.');
+    if (!horarioValido(horarioInicio)) rejeitar(400, 'Horário de início inválido.');
+    if (!horarioValido(horarioFim)) rejeitar(400, 'Horário de término inválido.');
+
+    if (horarioEmSegundos(horarioFim) <= horarioEmSegundos(horarioInicio)) {
+        rejeitar(400, 'O horário de término deve ser posterior ao início.');
+    }
+}
+
+function validarObservacao(observacao) {
+    if (
+        observacao !== undefined &&
+        observacao !== null &&
+        typeof observacao !== 'string'
+    ) {
+        rejeitar(400, 'Observação inválida.');
+    }
+}
+
+function validarProcedimentos(procedimentos) {
+    if (!Array.isArray(procedimentos) || procedimentos.length === 0) {
+        rejeitar(400, 'O agendamento deve possuir pelo menos um procedimento.');
+    }
+
+    return procedimentos.map(procedimento => {
+        if (
+            !procedimento ||
+            typeof procedimento !== 'object' ||
+            !Number.isInteger(procedimento.id_procedimento) ||
+            procedimento.id_procedimento <= 0 ||
+            !Number.isInteger(procedimento.id_profissional) ||
+            procedimento.id_profissional <= 0
+        ) {
+            rejeitar(400, 'Dados de procedimento inválidos.');
+        }
+
+        const valorCentavos = valorParaCentavos(procedimento.valor);
+
+        if (valorCentavos === null) {
+            rejeitar(400, 'O valor informado é inválido. Verifique o valor e tente novamente.');
+        }
+
+        return {
+            id_procedimento: procedimento.id_procedimento,
+            id_profissional: procedimento.id_profissional,
+            valor_centavos: valorCentavos,
+            valor: centavosParaDecimal(valorCentavos)
+        };
+    });
+}
+
+function calcularTotalCentavos(procedimentosValidados) {
+    const total = procedimentosValidados.reduce(
+        (soma, procedimento) => soma + procedimento.valor_centavos,
+        0
+    );
+
+    if (!Number.isSafeInteger(total) || total > VALOR_MAXIMO_CENTAVOS) {
+        rejeitar(400, 'O valor total do agendamento ultrapassa o limite permitido.');
+    }
+
+    return total;
+}
+
+function calcularValorSinalCentavos(totalCentavos, percentualPontosBase) {
+    return Math.round(totalCentavos * percentualPontosBase / 10000);
+}
+
+function validarIdParametro(id, descricao = 'Agendamento') {
+    if (!/^\d+$/.test(String(id)) || !Number.isSafeInteger(Number(id)) || Number(id) <= 0) {
+        rejeitar(400, `ID ${descricao.toLowerCase()} inválido.`);
+    }
+
+    return Number(id);
+}
+
+function normalizarServicos(lista) {
+    return lista.map(servico => ({
+        id_procedimento: Number(servico.id_procedimento),
+        id_profissional: Number(servico.id_profissional),
+        valor_centavos: decimalBancoParaCentavos(servico.valor)
+    })).sort((a, b) => (
+        a.id_procedimento - b.id_procedimento ||
+        a.id_profissional - b.id_profissional ||
+        a.valor_centavos - b.valor_centavos
+    ));
+}
+
+// Mantém os snapshots de serviços que continuam sendo o mesmo procedimento
+// realizado pelo mesmo profissional. Alterar apenas preço/horário não pode
+// atualizar retroativamente o nome ou a remuneração histórica do serviço.
+function preservarSnapshotsServicos(procedimentos, servicosAtuais, nomesProcedimentos, profissionaisPorId) {
+    const servicosPorChave = new Map();
+
+    for (const servico of servicosAtuais) {
+        const idProcedimento = Number(servico.id_procedimento);
+        const idProfissional = Number(servico.id_profissional);
+        const chave = `${idProcedimento}:${idProfissional}`;
+
+        if (!servicosPorChave.has(chave)) {
+            servicosPorChave.set(chave, []);
+        }
+
+        servicosPorChave.get(chave).push(servico);
+    }
+
+    return procedimentos.map(procedimento => {
+        const chave = `${procedimento.id_procedimento}:${procedimento.id_profissional}`;
+        const servicosCorrespondentes = servicosPorChave.get(chave);
+        const servicoAnterior = servicosCorrespondentes?.shift();
+        const profissional = profissionaisPorId.get(procedimento.id_profissional);
+
+        return {
+            id_procedimento: procedimento.id_procedimento,
+            id_profissional: procedimento.id_profissional,
+            nome_procedimento: servicoAnterior?.nome_procedimento ?? nomesProcedimentos.get(procedimento.id_procedimento),
+            valor: procedimento.valor,
+            percentual_remuneracao: servicoAnterior
+                ? Number(servicoAnterior.percentual_remuneracao)
+                : Number(profissional.percentual_remuneracao)
+        };
+    });
+}
+
+async function configurarReadCommitted(conexaoDB) {
+    // Afeta somente a próxima transação desta conexão.
+    await conexaoDB.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+}
+
+async function bloquearProfissionais(conexaoDB, idSalao, idsProfissionais) {
+    const profissionais = [];
+    const idsOrdenados = [...new Set(idsProfissionais)].sort((a, b) => a - b);
+
+    // Uma consulta por profissional garante a ordem real de aquisição dos locks,
+    // independentemente do plano escolhido pelo otimizador do MariaDB.
+    for (const idProfissional of idsOrdenados) {
+        const [registros] = await conexaoDB.execute(
+            `SELECT id_profissional, ativo, percentual_remuneracao
+             FROM profissional
+             WHERE id_profissional = ?
+             AND id_salao = ?
+             FOR UPDATE`,
+            [idProfissional, idSalao]
+        );
+
+        if (registros.length > 0) profissionais.push(registros[0]);
+    }
+
+    return profissionais;
+}
+
+async function desfazerTransacao(conexaoDB, transacaoIniciada) {
+    if (transacaoIniciada && conexaoDB) {
+        try {
+            await conexaoDB.rollback();
+        } catch (erroRollback) {
+            console.error('Erro ao desfazer transação:', erroRollback);
+        }
+    }
+}
+
+function montarStatusConta(totalRecebidoCentavos, totalDevolvidoCentavos, totalCentavos) {
+    const liquido = totalRecebidoCentavos - totalDevolvidoCentavos;
+
+    if (liquido < 0) {
+        throw new Error('O total devolvido ultrapassa o total recebido.');
+    }
+
+    if (liquido > totalCentavos) {
+        throw new Error('O total líquido recebido ultrapassa o valor total do agendamento.');
+    }
+
+    if (liquido === 0) return 'pendente';
+    if (liquido < totalCentavos) return 'parcial';
+    return 'quitado';
+}
+
+// Listar agendamentos.
 router.get('/agendamentos', autenticar, async (req, res) => {
     try {
         const [agendamentos] = await conexao.execute(
@@ -16,115 +303,79 @@ router.get('/agendamentos', autenticar, async (req, res) => {
                 TIME_FORMAT(a.horario_inicio, '%H:%i:%s') AS horario_inicio,
                 TIME_FORMAT(a.horario_fim, '%H:%i:%s') AS horario_fim,
                 a.valor_total AS valor,
+                a.percentual_sinal,
+                a.valor_sinal,
                 a.status,
                 a.observacao AS observacoes,
-
                 s.id_procedimento,
                 s.id_profissional,
                 s.nome_procedimento AS procedimento,
                 p.nome AS profissional,
                 s.valor AS valor_servico,
                 s.percentual_remuneracao
-
             FROM agendamento a
-
             INNER JOIN cliente c
                 ON c.id_cliente = a.id_cliente
                 AND c.id_salao = a.id_salao
-
             INNER JOIN agendamento_servico s
                 ON s.id_agendamento = a.id_agendamento
                 AND s.id_salao = a.id_salao
-
             INNER JOIN profissional p
                 ON p.id_profissional = s.id_profissional
                 AND p.id_salao = s.id_salao
-
             WHERE a.id_salao = ?
-
-            ORDER BY a.data, a.horario_inicio, a.id_agendamento`,
+            ORDER BY a.data, a.horario_inicio, a.id_agendamento, s.id_agendamento_servico`,
             [req.usuario.id_salao]
         );
 
-        // Organizar os agendamentos retornados pelo banco em objetos com seus respectivos procedimentos.
-        const resultado = [];
+        const porId = new Map();
 
-        agendamentos.forEach(agendamento => {
-            let existente = resultado.find(item => item.id === agendamento.id);
+        for (const item of agendamentos) {
+            let existente = porId.get(item.id);
 
             if (!existente) {
                 existente = {
-                    id: agendamento.id,
-                    cliente_id: agendamento.cliente_id,
-                    cliente: agendamento.cliente,
-                    data: agendamento.data,
-                    horario_inicio: agendamento.horario_inicio,
-                    horario_fim: agendamento.horario_fim,
-                    valor: agendamento.valor,
-                    status: agendamento.status,
-                    observacoes: agendamento.observacoes,
+                    id: item.id,
+                    cliente_id: item.cliente_id,
+                    cliente: item.cliente,
+                    data: item.data,
+                    horario_inicio: item.horario_inicio,
+                    horario_fim: item.horario_fim,
+                    valor: item.valor,
+                    percentual_sinal: item.percentual_sinal,
+                    valor_sinal: item.valor_sinal,
+                    status: item.status,
+                    observacoes: item.observacoes,
                     procedimentos: []
                 };
 
-                resultado.push(existente);
+                porId.set(item.id, existente);
             }
 
             existente.procedimentos.push({
-                id_procedimento: agendamento.id_procedimento,
-                id_profissional: agendamento.id_profissional,
-                procedimento: agendamento.procedimento,
-                profissional: agendamento.profissional,
-                valor: agendamento.valor_servico,
-                percentual_remuneracao: agendamento.percentual_remuneracao
+                id_procedimento: item.id_procedimento,
+                id_profissional: item.id_profissional,
+                procedimento: item.procedimento,
+                profissional: item.profissional,
+                valor: item.valor_servico,
+                percentual_remuneracao: item.percentual_remuneracao
             });
-        });
+        }
 
-        return res.json(resultado);
-
+        return res.json([...porId.values()]);
     } catch (erro) {
         console.error('Erro ao listar agendamentos:', erro);
-
-        return res.status(500).json({
-            mensagem: 'Erro ao listar agendamentos.'
-        });
+        return res.status(500).json({ mensagem: 'Erro ao listar agendamentos.' });
     }
 });
 
-// Verificar se a data existe e está no formato AAAA-MM-DD.
-function dataValida(data) {
-    if (typeof data !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data)) {
-        return false;
-    }
-
-    const [ano, mes, dia] = data.split('-').map(Number);
-    const dataConvertida = new Date(Date.UTC(ano, mes - 1, dia));
-
-    return (
-        dataConvertida.getUTCFullYear() === ano &&
-        dataConvertida.getUTCMonth() === mes - 1 &&
-        dataConvertida.getUTCDate() === dia
-    );
-}
-
-// Verificar se o horário segue o formato HH:mm ou HH:mm:ss.
-function horarioValido(horario) {
-    return (
-        typeof horario === 'string' &&
-        /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(horario)
-    );
-}
-
-// Converter o horário para segundos desde a meia-noite.
-function horarioEmSegundos(horario) {
-    const partes = horario.split(':').map(Number);
-    const [horas, minutos, segundos = 0] = partes;
-
-    return horas * 3600 + minutos * 60 + segundos;
-}
-
-// cadastrar agendamento
+// Cadastrar agendamento.
 router.post('/agendamentos', autenticar, async (req, res) => {
+    let conexaoDB;
+    let transacaoIniciada = false;
+
     try {
+        const idSalao = req.usuario.id_salao;
         const {
             id_cliente,
             data,
@@ -133,175 +384,94 @@ router.post('/agendamentos', autenticar, async (req, res) => {
             observacao,
             procedimentos,
             percentual_sinal
-        } = req.body;
+        } = req.body ?? {};
 
-        // Validar cliente
         if (!Number.isInteger(id_cliente) || id_cliente <= 0) {
-            return res.status(400).json({
-                mensagem: 'Cliente inválido.'
-            });
+            rejeitar(400, 'Cliente inválido.');
         }
 
-        // Validar data
-        if (!data || !dataValida(data)) {
-            return res.status(400).json({
-                mensagem: 'Data inválida.'
-            });
+        validarPeriodo(data, horario_inicio, horario_fim);
+        validarObservacao(observacao);
+
+        const procedimentosRecebidos = validarProcedimentos(procedimentos);
+        const valorTotalCentavos = calcularTotalCentavos(procedimentosRecebidos);
+        const percentualSinalInformado = percentual_sinal === undefined || percentual_sinal === null
+            ? 0
+            : percentual_sinal;
+        const percentualSinalPontosBase = percentualParaPontosBase(percentualSinalInformado);
+
+        if (percentualSinalPontosBase === null) {
+            rejeitar(400, 'Percentual do sinal inválido.');
         }
 
-        // Validar horários
-        if (!horario_inicio || !horarioValido(horario_inicio)) {
-            return res.status(400).json({
-                mensagem: 'Horário de início inválido.'
-            });
+        const idsProfissionais = [...new Set(
+            procedimentosRecebidos.map(item => item.id_profissional)
+        )].sort((a, b) => a - b);
+
+        const idsProcedimentos = [...new Set(
+            procedimentosRecebidos.map(item => item.id_procedimento)
+        )];
+
+        conexaoDB = await conexao.getConnection();
+        await configurarReadCommitted(conexaoDB);
+        await conexaoDB.beginTransaction();
+        transacaoIniciada = true;
+
+        // Bloqueio dos profissionais em ordem crescente serializa cadastros
+        // e edições que disputam a agenda de um mesmo profissional.
+        const profissionais = await bloquearProfissionais(
+            conexaoDB,
+            idSalao,
+            idsProfissionais
+        );
+
+        if (profissionais.length !== idsProfissionais.length) {
+            rejeitar(400, 'Um ou mais profissionais são inválidos ou não existem.');
         }
 
-        if (!horario_fim || !horarioValido(horario_fim)) {
-            return res.status(400).json({
-                mensagem: 'Horário de término inválido.'
-            });
-        }
+        const profissionaisPorId = new Map(
+            profissionais.map(profissional => [Number(profissional.id_profissional), profissional])
+        );
 
-        // Validar se o horário de término é posterior ao início
-        if (
-            horarioEmSegundos(horario_fim) <=
-            horarioEmSegundos(horario_inicio)
-        ) {
-            return res.status(400).json({
-                mensagem: 'O horário de término deve ser posterior ao início.'
-            });
-        }
-
-        // Validar procedimentos
-        if (!Array.isArray(procedimentos) || procedimentos.length === 0) {
-            return res.status(400).json({
-                mensagem: 'O agendamento deve possuir pelo menos um procedimento.'
-            });
-        }
-
-        // Validar os dados de cada procedimento
-        for (const procedimento of procedimentos) {
-            if (
-                !procedimento ||
-                typeof procedimento !== 'object' ||
-                !Number.isInteger(procedimento.id_procedimento) ||
-                procedimento.id_procedimento <= 0 ||
-                !Number.isInteger(procedimento.id_profissional) ||
-                procedimento.id_profissional <= 0 ||
-                typeof procedimento.valor !== 'number' ||
-                !Number.isFinite(procedimento.valor) ||
-                procedimento.valor < 0
-            ) {
-                return res.status(400).json({
-                    mensagem: 'Dados de procedimento inválidos.'
-                });
+        for (const profissional of profissionais) {
+            if (Number(profissional.ativo) !== 1) {
+                rejeitar(400, 'Profissional inválido ou não encontrado.');
             }
         }
 
-        // Validar percentual do sinal
-        if (
-            typeof percentual_sinal !== 'number' ||
-            !Number.isFinite(percentual_sinal) ||
-            percentual_sinal < 0 ||
-            percentual_sinal > 100
-        ) {
-            return res.status(400).json({
-                mensagem: 'Percentual do sinal inválido.'
-            });
-        }
-
-        // Validar observação
-        if (
-            observacao !== undefined &&
-            observacao !== null &&
-            typeof observacao !== 'string'
-        ) {
-            return res.status(400).json({
-                mensagem: 'Observação inválida.'
-            });
-        }
-
-        // Calcular valor total
-        const valor_total = procedimentos.reduce(
-            (total, procedimento) => total + procedimento.valor,
-            0
-        );
-
-        // Calcular valor do sinal
-        const valor_sinal = Number(
-            (valor_total * percentual_sinal / 100).toFixed(2)
-        );
-
-        // Verificar se o cliente pertence ao salão
-        const [clientes] = await conexao.execute(
+        const [clientes] = await conexaoDB.execute(
             `SELECT id_cliente
              FROM cliente
              WHERE id_cliente = ?
              AND id_salao = ?
              AND ativo = 1`,
-            [id_cliente, req.usuario.id_salao]
+            [id_cliente, idSalao]
         );
 
         if (clientes.length === 0) {
-            return res.status(400).json({
-                mensagem: 'Cliente inválido ou não encontrado.'
-            });
+            rejeitar(400, 'Cliente inválido ou não encontrado.');
         }
 
-        // Guardar os dados dos procedimentos validados
-        const procedimentosValidados = [];
+        const placeholdersProcedimentos = idsProcedimentos.map(() => '?').join(', ');
+        const [procedimentosEncontrados] = await conexaoDB.execute(
+            `SELECT id_procedimento, nome
+             FROM procedimento
+             WHERE id_salao = ?
+             AND id_procedimento IN (${placeholdersProcedimentos})`,
+            [idSalao, ...idsProcedimentos]
+        );
 
-        for (const procedimento of procedimentos) {
+        if (procedimentosEncontrados.length !== idsProcedimentos.length) {
+            rejeitar(400, 'Procedimento inválido ou não encontrado.');
+        }
 
-            // Verificar se o procedimento pertence ao salão
-            const [procedimentosEncontrados] = await conexao.execute(
-                `SELECT id_procedimento, nome
-                 FROM procedimento
-                 WHERE id_procedimento = ?
-                 AND id_salao = ?`,
-                [
-                    procedimento.id_procedimento,
-                    req.usuario.id_salao
-                ]
-            );
+        const nomesProcedimentos = new Map(
+            procedimentosEncontrados.map(item => [Number(item.id_procedimento), item.nome])
+        );
 
-            if (procedimentosEncontrados.length === 0) {
-                return res.status(400).json({
-                    mensagem: 'Procedimento inválido ou não encontrado.'
-                });
-            }
-
-            // Verificar se o profissional pertence ao salão e está ativo
-            const [profissionais] = await conexao.execute(
-                `SELECT id_profissional, percentual_remuneracao
-                 FROM profissional
-                 WHERE id_profissional = ?
-                 AND id_salao = ?
-                 AND ativo = 1`,
-                [
-                    procedimento.id_profissional,
-                    req.usuario.id_salao
-                ]
-            );
-
-            if (profissionais.length === 0) {
-                return res.status(400).json({
-                    mensagem: 'Profissional inválido ou não encontrado.'
-                });
-            }
-
-            // Guardar os dados necessários para a inserção
-            procedimentosValidados.push({
-                id_procedimento: procedimento.id_procedimento,
-                id_profissional: procedimento.id_profissional,
-                nome_procedimento: procedimentosEncontrados[0].nome,
-                valor: procedimento.valor,
-                percentual_remuneracao:
-                    profissionais[0].percentual_remuneracao
-            });
-
-            // Verificar conflito de horário do profissional
-            const [conflitos] = await conexao.execute(
+        // A consulta é feita depois dos bloqueios, com um snapshot READ COMMITTED.
+        for (const idProfissional of idsProfissionais) {
+            const [conflitos] = await conexaoDB.execute(
                 `SELECT a.id_agendamento
                  FROM agendamento a
                  INNER JOIN agendamento_servico s
@@ -314,136 +484,97 @@ router.post('/agendamentos', autenticar, async (req, res) => {
                  AND a.horario_fim > ?
                  AND s.id_profissional = ?
                  LIMIT 1`,
-                [
-                    req.usuario.id_salao,
-                    data,
-                    horario_fim,
-                    horario_inicio,
-                    procedimento.id_profissional
-                ]
+                [idSalao, data, horario_fim, horario_inicio, idProfissional]
             );
 
             if (conflitos.length > 0) {
-                return res.status(400).json({
-                    mensagem: 'O profissional já possui um agendamento nesse horário.'
-                });
+                rejeitar(400, 'O profissional já possui um agendamento nesse horário.');
             }
         }
 
-        // Obter uma conexão exclusiva do pool
-        const conexaoTransacao = await conexao.getConnection();
+        const valorSinalCentavos = calcularValorSinalCentavos(
+            valorTotalCentavos,
+            percentualSinalPontosBase
+        );
 
-        let transacaoIniciada = false;
+        const [resultadoAgendamento] = await conexaoDB.execute(
+            `INSERT INTO agendamento (
+                id_salao, id_cliente, data, horario_inicio, horario_fim,
+                valor_total, percentual_sinal, valor_sinal, observacao
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+                idSalao,
+                id_cliente,
+                data,
+                horario_inicio,
+                horario_fim,
+                centavosParaDecimal(valorTotalCentavos),
+                percentualSinalPontosBase / 100,
+                centavosParaDecimal(valorSinalCentavos),
+                observacao ?? null
+            ]
+        );
 
-        try {
-            // Iniciar transação
-            await conexaoTransacao.beginTransaction();
-            transacaoIniciada = true;
+        const idAgendamento = resultadoAgendamento.insertId;
 
-            // Inserir agendamento
-            const [resultadoAgendamento] = await conexaoTransacao.execute(
-                `INSERT INTO agendamento (
-                    id_salao,
-                    id_cliente,
-                    data,
-                    horario_inicio,
-                    horario_fim,
-                    valor_total,
-                    percentual_sinal,
-                    valor_sinal,
-                    observacao
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        for (const procedimento of procedimentosRecebidos) {
+            const profissional = profissionaisPorId.get(procedimento.id_profissional);
+
+            await conexaoDB.execute(
+                `INSERT INTO agendamento_servico (
+                    id_salao, id_agendamento, id_procedimento, id_profissional,
+                    nome_procedimento, valor, percentual_remuneracao
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
                 [
-                    req.usuario.id_salao,
-                    id_cliente,
-                    data,
-                    horario_inicio,
-                    horario_fim,
-                    valor_total,
-                    percentual_sinal,
-                    valor_sinal,
-                    observacao ?? null
+                    idSalao,
+                    idAgendamento,
+                    procedimento.id_procedimento,
+                    procedimento.id_profissional,
+                    nomesProcedimentos.get(procedimento.id_procedimento),
+                    procedimento.valor,
+                    profissional.percentual_remuneracao
                 ]
             );
-
-            const id_agendamento = resultadoAgendamento.insertId;
-
-            // Inserir os procedimentos do agendamento
-            for (const procedimento of procedimentosValidados) {
-                await conexaoTransacao.execute(
-                    `INSERT INTO agendamento_servico (
-                        id_salao,
-                        id_agendamento,
-                        id_procedimento,
-                        id_profissional,
-                        nome_procedimento,
-                        valor,
-                        percentual_remuneracao
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-                    [
-                        req.usuario.id_salao,
-                        id_agendamento,
-                        procedimento.id_procedimento,
-                        procedimento.id_profissional,
-                        procedimento.nome_procedimento,
-                        procedimento.valor,
-                        procedimento.percentual_remuneracao
-                    ]
-                );
-            }
-
-            // Criar a conta do agendamento
-            await conexaoTransacao.execute(
-                `INSERT INTO conta (
-                    id_agendamento,
-                    data_criacao
-                ) VALUES (?, NOW())`,
-                [id_agendamento]
-            );
-
-            // Confirmar transação
-            await conexaoTransacao.commit();
-            transacaoIniciada = false;
-
-            return res.status(201).json({
-                mensagem: 'Agendamento cadastrado com sucesso.',
-                id_agendamento
-            });
-
-        } catch (erro) {
-
-            // Desfazer as operações caso ocorra algum erro
-            if (transacaoIniciada) {
-                await conexaoTransacao.rollback();
-            }
-
-            throw erro;
-
-        } finally {
-
-            // Devolver a conexão ao pool
-            conexaoTransacao.release();
         }
 
-    } catch (erro) {
-        console.error('Erro ao cadastrar agendamento:', erro);
+        await conexaoDB.execute(
+            `INSERT INTO conta (id_agendamento, data_criacao)
+             VALUES (?, NOW())`,
+            [idAgendamento]
+        );
 
-        return res.status(500).json({
-            mensagem: 'Erro ao cadastrar agendamento.'
+        await conexaoDB.commit();
+        transacaoIniciada = false;
+
+        return res.status(201).json({
+            mensagem: 'Agendamento cadastrado com sucesso.',
+            id_agendamento: idAgendamento,
+            valor_total: centavosParaDecimal(valorTotalCentavos),
+            percentual_sinal: percentualSinalPontosBase / 100,
+            valor_sinal: centavosParaDecimal(valorSinalCentavos)
         });
+    } catch (erro) {
+        await desfazerTransacao(conexaoDB, transacaoIniciada);
+
+        if (erro instanceof ErroRequisicao) {
+            return res.status(erro.status).json({ mensagem: erro.message });
+        }
+
+        console.error('Erro ao cadastrar agendamento:', erro);
+        return res.status(500).json({ mensagem: 'Erro ao cadastrar agendamento.' });
+    } finally {
+        if (conexaoDB) conexaoDB.release();
     }
 });
 
-
-// atualizar agendamento
+// Atualizar agendamento.
 router.put('/agendamentos/:id', autenticar, async (req, res) => {
     let conexaoDB;
     let transacaoIniciada = false;
 
     try {
-        const { id } = req.params;
+        const idAgendamento = validarIdParametro(req.params.id);
         const idSalao = req.usuario.id_salao;
-
         const {
             id_cliente,
             data,
@@ -452,176 +583,68 @@ router.put('/agendamentos/:id', autenticar, async (req, res) => {
             observacao,
             procedimentos,
             percentual_sinal
-        } = req.body;
+        } = req.body ?? {};
 
-        // Validar ID do agendamento
-        if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
-            return res.status(400).json({
-                mensagem: 'ID do agendamento inválido.'
-            });
-        }
-
-        // Validar cliente
         if (!Number.isInteger(id_cliente) || id_cliente <= 0) {
-            return res.status(400).json({
-                mensagem: 'Cliente inválido.'
-            });
+            rejeitar(400, 'Cliente inválido.');
         }
 
-        // Validar data
-        if (!data || !dataValida(data)) {
-            return res.status(400).json({
-                mensagem: 'Data inválida.'
-            });
-        }
+        validarPeriodo(data, horario_inicio, horario_fim);
+        validarObservacao(observacao);
 
-        // Validar horários
-        if (!horario_inicio || !horarioValido(horario_inicio)) {
-            return res.status(400).json({
-                mensagem: 'Horário de início inválido.'
-            });
-        }
+        const procedimentosRecebidos = validarProcedimentos(procedimentos);
+        const novoValorTotalCentavos = calcularTotalCentavos(procedimentosRecebidos);
 
-        if (!horario_fim || !horarioValido(horario_fim)) {
-            return res.status(400).json({
-                mensagem: 'Horário de término inválido.'
-            });
-        }
-
-        // Validar se o horário de término é posterior ao início
-        if (
-            horarioEmSegundos(horario_fim) <=
-            horarioEmSegundos(horario_inicio)
-        ) {
-            return res.status(400).json({
-                mensagem: 'O horário de término deve ser posterior ao início.'
-            });
-        }
-
-        // Validar procedimentos
-        if (!Array.isArray(procedimentos) || procedimentos.length === 0) {
-            return res.status(400).json({
-                mensagem: 'O agendamento deve possuir pelo menos um procedimento.'
-            });
-        }
-
-        // Validar dados de cada procedimento
-        for (const procedimento of procedimentos) {
-            if (
-                !procedimento ||
-                typeof procedimento !== 'object' ||
-                !Number.isInteger(procedimento.id_procedimento) ||
-                procedimento.id_procedimento <= 0 ||
-                !Number.isInteger(procedimento.id_profissional) ||
-                procedimento.id_profissional <= 0 ||
-                typeof procedimento.valor !== 'number' ||
-                !Number.isFinite(procedimento.valor) ||
-                procedimento.valor < 0
-            ) {
-                return res.status(400).json({
-                    mensagem: 'Dados de procedimento inválidos.'
-                });
-            }
-        }
-
-        // Validar observação
-        if (
-            observacao !== undefined &&
-            observacao !== null &&
-            typeof observacao !== 'string'
-        ) {
-            return res.status(400).json({
-                mensagem: 'Observação inválida.'
-            });
-        }
-
-        // Calcular valor total
-        const valor_total = Number(
-            procedimentos.reduce(
-                (total, procedimento) => total + procedimento.valor,
-                0
-            ).toFixed(2)
-        );
-
-        // Obter conexão e iniciar transação
         conexaoDB = await conexao.getConnection();
-
+        await configurarReadCommitted(conexaoDB);
         await conexaoDB.beginTransaction();
         transacaoIniciada = true;
 
-        // Buscar agendamento e bloquear registro
         const [agendamentos] = await conexaoDB.execute(
-            `SELECT id_agendamento, id_cliente, data,
-                horario_inicio, horario_fim, valor_total,
-                status, observacao, percentual_sinal, valor_sinal
+            `SELECT id_agendamento, id_cliente, data, horario_inicio, horario_fim,
+                valor_total, status, observacao, percentual_sinal, valor_sinal
              FROM agendamento
-             WHERE id_agendamento = ? AND id_salao = ?
+             WHERE id_agendamento = ?
+             AND id_salao = ?
              FOR UPDATE`,
-            [id, idSalao]
+            [idAgendamento, idSalao]
         );
 
-        // Verificar se o agendamento existe
-        if (agendamentos.length === 0) {
-            await conexaoDB.rollback();
-            transacaoIniciada = false;
-
-            return res.status(404).json({
-                mensagem: 'Agendamento não encontrado.'
-            });
-        }
+        if (agendamentos.length === 0) rejeitar(404, 'Agendamento não encontrado.');
 
         const agendamento = agendamentos[0];
 
-        // Impedir edição de agendamentos concluídos ou cancelados
-        if (
-            agendamento.status === 'concluido' ||
-            agendamento.status === 'cancelado'
-        ) {
-            await conexaoDB.rollback();
-            transacaoIniciada = false;
-
-            return res.status(400).json({
-                mensagem: 'Agendamentos concluídos ou cancelados não podem ser editados.'
-            });
+        if (['concluido', 'cancelado'].includes(agendamento.status)) {
+            rejeitar(400, 'Agendamentos concluídos ou cancelados não podem ser editados.');
         }
 
-        // Impedir alteração do cliente em agendamento em andamento
         if (
             agendamento.status === 'em_andamento' &&
             Number(id_cliente) !== Number(agendamento.id_cliente)
         ) {
-            await conexaoDB.rollback();
-            transacaoIniciada = false;
-
-            return res.status(400).json({
-                mensagem: 'Não é possível alterar o cliente de um agendamento em andamento.'
-            });
+            rejeitar(400, 'Não é possível alterar o cliente de um agendamento em andamento.');
         }
 
-        // Validar percentual do sinal somente antes do início
-        if (agendamento.status === 'nao_iniciado') {
-            if (
-                typeof percentual_sinal !== 'number' ||
-                !Number.isFinite(percentual_sinal) ||
-                percentual_sinal < 0 ||
-                percentual_sinal > 100
-            ) {
-                await conexaoDB.rollback();
-                transacaoIniciada = false;
+        let percentualSinalRecebidoPontosBase = null;
 
-                return res.status(400).json({
-                    mensagem: 'Percentual do sinal inválido.'
-                });
+        if (agendamento.status === 'nao_iniciado') {
+            const percentualSinalInformado = percentual_sinal === undefined
+                ? Number(agendamento.percentual_sinal)
+                : percentual_sinal === null ? 0 : percentual_sinal;
+
+            percentualSinalRecebidoPontosBase = percentualParaPontosBase(percentualSinalInformado);
+
+            if (percentualSinalRecebidoPontosBase === null) {
+                rejeitar(400, 'Percentual do sinal inválido.');
             }
         }
 
-        // Buscar conta e bloquear registro
         const [contas] = await conexaoDB.execute(
             `SELECT id_conta, status
              FROM conta
              WHERE id_agendamento = ?
              FOR UPDATE`,
-            [id]
+            [idAgendamento]
         );
 
         if (contas.length === 0) {
@@ -630,160 +653,94 @@ router.put('/agendamentos/:id', autenticar, async (req, res) => {
 
         const conta = contas[0];
 
-        // Verificar devoluções pendentes
         const [devolucoesPendentes] = await conexaoDB.execute(
             `SELECT id_devolucao, valor
              FROM devolucao
              WHERE id_conta = ?
              AND status = 'pendente'
+             ORDER BY id_devolucao
              FOR UPDATE`,
             [conta.id_conta]
         );
 
-        const possuiDevolucaoPendente =
-            devolucoesPendentes.length > 0;
-
-        const valorDevolucaoPendente = Number(
-            devolucoesPendentes.reduce(
-                (total, devolucao) => total + Number(devolucao.valor),
-                0
-            ).toFixed(2)
+        const possuiDevolucaoPendente = devolucoesPendentes.length > 0;
+        const valorDevolucaoPendenteCentavos = devolucoesPendentes.reduce(
+            (total, devolucao) => total + decimalBancoParaCentavos(devolucao.valor),
+            0
         );
 
-        // Consultar recebimentos e devoluções realizadas
         const [financeiro] = await conexaoDB.execute(
             `SELECT
-                COALESCE((
-                    SELECT SUM(valor)
-                    FROM recebimento
-                    WHERE id_conta = ?
-                ), 0) AS total_recebido,
-
-                COALESCE((
-                    SELECT SUM(valor)
-                    FROM recebimento
-                    WHERE id_conta = ?
-                    AND tipo = 'sinal'
-                ), 0) AS sinal_recebido,
-
-                COALESCE((
-                    SELECT SUM(valor)
-                    FROM devolucao
-                    WHERE id_conta = ?
-                    AND status = 'realizada'
-                ), 0) AS total_devolvido`,
-            [
-                conta.id_conta,
-                conta.id_conta,
-                conta.id_conta
-            ]
+                COALESCE((SELECT SUM(valor) FROM recebimento WHERE id_conta = ?), 0) AS total_recebido,
+                COALESCE((SELECT SUM(valor) FROM recebimento WHERE id_conta = ? AND tipo = 'sinal'), 0) AS sinal_recebido,
+                COALESCE((SELECT SUM(valor) FROM devolucao WHERE id_conta = ? AND status = 'realizada'), 0) AS total_devolvido`,
+            [conta.id_conta, conta.id_conta, conta.id_conta]
         );
 
-        const totalRecebido = Number(financeiro[0].total_recebido);
-        const sinalRecebido = Number(financeiro[0].sinal_recebido);
-        const totalDevolvido = Number(financeiro[0].total_devolvido);
+        const totalRecebidoCentavos = decimalBancoParaCentavos(financeiro[0].total_recebido);
+        const sinalRecebidoCentavos = decimalBancoParaCentavos(financeiro[0].sinal_recebido);
+        const totalDevolvidoCentavos = decimalBancoParaCentavos(financeiro[0].total_devolvido);
+        const valorLiquidoRecebidoCentavos = totalRecebidoCentavos - totalDevolvidoCentavos;
 
-        // Calcular valor líquido recebido
-        const valorLiquidoRecebido = Number(
-            (totalRecebido - totalDevolvido).toFixed(2)
+        if (valorLiquidoRecebidoCentavos < 0) {
+            throw new Error('O total devolvido ultrapassa o total recebido.');
+        }
+
+        const percentualSinalAtualPontosBase = percentualParaPontosBase(
+            Number(agendamento.percentual_sinal)
         );
 
-        // Preservar configuração original do sinal
-        const percentualSinalAtual = Number(
-            agendamento.percentual_sinal
-        );
-
-        let novoPercentualSinal = percentualSinalAtual;
-        let novoValorSinal = Number(agendamento.valor_sinal);
+        let novoPercentualSinalPontosBase = percentualSinalAtualPontosBase;
+        let novoValorSinalCentavos = decimalBancoParaCentavos(agendamento.valor_sinal);
 
         if (agendamento.status === 'nao_iniciado') {
-
-            // Não permitir alteração do sinal após receber qualquer valor
             if (
-                sinalRecebido > 0 &&
-                percentual_sinal !== percentualSinalAtual
+                sinalRecebidoCentavos > 0 &&
+                percentualSinalRecebidoPontosBase !== percentualSinalAtualPontosBase
             ) {
-                await conexaoDB.rollback();
-                transacaoIniciada = false;
-
-                return res.status(400).json({
-                    mensagem: 'Não é possível alterar o sinal após receber qualquer valor.'
-                });
+                rejeitar(400, 'Não é possível alterar o sinal após receber qualquer valor.');
             }
 
-            // Recalcular sinal quando ainda não houve recebimento
-            if (sinalRecebido === 0) {
-                novoPercentualSinal = percentual_sinal;
-
-                novoValorSinal = Number(
-                    (valor_total * novoPercentualSinal / 100).toFixed(2)
+            if (sinalRecebidoCentavos === 0) {
+                novoPercentualSinalPontosBase = percentualSinalRecebidoPontosBase;
+                novoValorSinalCentavos = calcularValorSinalCentavos(
+                    novoValorTotalCentavos,
+                    novoPercentualSinalPontosBase
                 );
             }
         }
 
-        // Em andamento, os dados originais do sinal são preservados.
-
-        // Preparar procedimentos
-        let procedimentosValidados = [];
-        let idsProfissionais = [];
+        let procedimentosValidados;
+        let idsProfissionais;
 
         if (possuiDevolucaoPendente) {
-
-            // Buscar serviços atualmente vinculados ao agendamento
             const [servicosAtuais] = await conexaoDB.execute(
-                `SELECT id_procedimento, id_profissional,
-                    nome_procedimento, valor, percentual_remuneracao
+                `SELECT id_procedimento, id_profissional, nome_procedimento,
+                    valor, percentual_remuneracao
                  FROM agendamento_servico
                  WHERE id_agendamento = ?
                  AND id_salao = ?`,
-                [id, idSalao]
+                [idAgendamento, idSalao]
             );
 
-            // Normalizar serviços para comparação
-            const normalizarServicos = (lista) => {
-                return lista.map(servico => ({
-                    id_procedimento: Number(servico.id_procedimento),
-                    id_profissional: Number(servico.id_profissional),
-                    valor: Math.round(Number(servico.valor) * 100)
-                })).sort((a, b) => {
-                    return (
-                        a.id_procedimento - b.id_procedimento ||
-                        a.id_profissional - b.id_profissional ||
-                        a.valor - b.valor
-                    );
-                });
-            };
+            const servicosIguais = JSON.stringify(normalizarServicos(procedimentosRecebidos)) ===
+                JSON.stringify(normalizarServicos(servicosAtuais));
+            const clienteIgual = Number(id_cliente) === Number(agendamento.id_cliente);
+            const sinalIgual = agendamento.status !== 'nao_iniciado' ||
+                percentualSinalRecebidoPontosBase === percentualSinalAtualPontosBase;
 
-            const servicosEnviados = normalizarServicos(procedimentos);
-            const servicosSalvos = normalizarServicos(servicosAtuais);
-
-            const servicosIguais =
-                JSON.stringify(servicosEnviados) ===
-                JSON.stringify(servicosSalvos);
-
-            const clienteIgual =
-                Number(id_cliente) === Number(agendamento.id_cliente);
-
-            const sinalIgual =
-                agendamento.status !== 'nao_iniciado' ||
-                Number(percentual_sinal) === percentualSinalAtual;
-
-            // Com devolução pendente, somente dados não financeiros
-            // podem ser alterados.
-            if (
-                !clienteIgual ||
-                !servicosIguais ||
-                !sinalIgual
-            ) {
-                await conexaoDB.rollback();
-                transacaoIniciada = false;
-
-                return res.status(400).json({
-                    mensagem: 'Não é possível alterar os dados financeiros enquanto houver uma devolução pendente. Registre a devolução para continuar.'
-                });
+           if (!clienteIgual) {
+                rejeitar(400, 'Não é possível alterar o cliente enquanto houver uma devolução pendente. Registre a devolução para continuar.');
             }
 
-            // Reutilizar os serviços já salvos, sem alterá-los
+            if (!servicosIguais) {
+                rejeitar(400, 'Não é possível alterar os procedimentos, profissionais ou valores enquanto houver uma devolução pendente. Registre a devolução para continuar.');
+            }
+
+            if (!sinalIgual) {
+                rejeitar(400, 'Não é possível alterar o sinal enquanto houver uma devolução pendente. Registre a devolução para continuar.');
+            }
+
             procedimentosValidados = servicosAtuais.map(servico => ({
                 id_procedimento: Number(servico.id_procedimento),
                 id_profissional: Number(servico.id_profissional),
@@ -791,118 +748,122 @@ router.put('/agendamentos/:id', autenticar, async (req, res) => {
                 valor: Number(servico.valor),
                 percentual_remuneracao: Number(servico.percentual_remuneracao)
             }));
-
         } else {
-
-            // Verificar se o cliente pertence ao salão e está ativo
-            const [clientes] = await conexaoDB.execute(
-                `SELECT id_cliente
-                 FROM cliente
-                 WHERE id_cliente = ?
-                 AND id_salao = ?
-                 AND ativo = 1`,
-                [id_cliente, idSalao]
-            );
-
-            if (clientes.length === 0) {
-                await conexaoDB.rollback();
-                transacaoIniciada = false;
-
-                return res.status(400).json({
-                    mensagem: 'Cliente inválido ou não encontrado.'
-                });
-            }
-
-            // Validar procedimentos
-            for (const procedimento of procedimentos) {
-
-                // Verificar se o procedimento pertence ao salão
-                const [procedimentosEncontrados] = await conexaoDB.execute(
-                    `SELECT id_procedimento, nome
-                     FROM procedimento
-                     WHERE id_procedimento = ?
-                     AND id_salao = ?`,
-                    [
-                        procedimento.id_procedimento,
-                        idSalao
-                    ]
-                );
-
-                if (procedimentosEncontrados.length === 0) {
-                    await conexaoDB.rollback();
-                    transacaoIniciada = false;
-
-                    return res.status(400).json({
-                        mensagem: 'Procedimento inválido ou não encontrado.'
-                    });
-                }
-
-                // Verificar se o profissional pertence ao salão e está ativo
-                const [profissionais] = await conexaoDB.execute(
-                    `SELECT id_profissional, percentual_remuneracao
-                     FROM profissional
-                     WHERE id_profissional = ?
+            // Um cliente inativo não pode ser associado a um agendamento novo,
+            // mas a desativação não deve impedir a edição de um agendamento que
+            // já pertence a esse cliente. Só validamos atividade ao trocar o cliente.
+            if (Number(id_cliente) !== Number(agendamento.id_cliente)) {
+                const [clientes] = await conexaoDB.execute(
+                    `SELECT id_cliente
+                     FROM cliente
+                     WHERE id_cliente = ?
                      AND id_salao = ?
                      AND ativo = 1`,
-                    [
-                        procedimento.id_profissional,
-                        idSalao
-                    ]
+                    [id_cliente, idSalao]
                 );
 
-                if (profissionais.length === 0) {
-                    await conexaoDB.rollback();
-                    transacaoIniciada = false;
+                if (clientes.length === 0) {
+                    rejeitar(400, 'Cliente inválido ou não encontrado.');
+                }
+            }
 
-                    return res.status(400).json({
-                        mensagem: 'Profissional inválido ou não encontrado.'
-                    });
+            const [servicosAtuais] = await conexaoDB.execute(
+                `SELECT id_procedimento, id_profissional, nome_procedimento,
+                    valor, percentual_remuneracao
+                 FROM agendamento_servico
+                 WHERE id_agendamento = ?
+                 AND id_salao = ?
+                 ORDER BY id_agendamento_servico`,
+                [idAgendamento, idSalao]
+            );
+
+            const associacoesAtuais = new Map();
+
+            for (const servico of servicosAtuais) {
+                const chave = `${servico.id_procedimento}:${servico.id_profissional}`;
+                associacoesAtuais.set(chave, (associacoesAtuais.get(chave) ?? 0) + 1);
+            }
+
+            const idsProcedimentos = [...new Set(
+                procedimentosRecebidos.map(item => item.id_procedimento)
+            )];
+            const placeholders = idsProcedimentos.map(() => '?').join(', ');
+            const [procedimentosEncontrados] = await conexaoDB.execute(
+                `SELECT id_procedimento, nome
+                 FROM procedimento
+                 WHERE id_salao = ?
+                 AND id_procedimento IN (${placeholders})`,
+                [idSalao, ...idsProcedimentos]
+            );
+
+            if (procedimentosEncontrados.length !== idsProcedimentos.length) {
+                rejeitar(400, 'Procedimento inválido ou não encontrado.');
+            }
+
+            const nomesProcedimentos = new Map(
+                procedimentosEncontrados.map(item => [Number(item.id_procedimento), item.nome])
+            );
+
+            idsProfissionais = [...new Set(
+                procedimentosRecebidos.map(item => item.id_profissional)
+            )].sort((a, b) => a - b);
+
+            const profissionais = await bloquearProfissionais(
+                conexaoDB,
+                idSalao,
+                idsProfissionais
+            );
+
+            if (profissionais.length !== idsProfissionais.length) {
+                rejeitar(400, 'Um ou mais profissionais são inválidos ou não existem.');
+            }
+
+            const profissionaisPorId = new Map(
+                profissionais.map(item => [Number(item.id_profissional), item])
+            );
+
+            for (const procedimento of procedimentosRecebidos) {
+                const chave = `${procedimento.id_procedimento}:${procedimento.id_profissional}`;
+                const quantidadeExistente = associacoesAtuais.get(chave) ?? 0;
+
+                if (quantidadeExistente > 0) {
+                    associacoesAtuais.set(chave, quantidadeExistente - 1);
+                    continue;
                 }
 
-                // Guardar dados necessários para a atualização
-                procedimentosValidados.push({
-                    id_procedimento: procedimento.id_procedimento,
-                    id_profissional: procedimento.id_profissional,
-                    nome_procedimento: procedimentosEncontrados[0].nome,
-                    valor: procedimento.valor,
-                    percentual_remuneracao:
-                        profissionais[0].percentual_remuneracao
-                });
+                const profissional = profissionaisPorId.get(procedimento.id_profissional);
+
+                if (Number(profissional.ativo) !== 1) {
+                    rejeitar(400, 'Profissional inválido ou não encontrado.');
+                }
+            }
+
+            procedimentosValidados = preservarSnapshotsServicos(
+                procedimentosRecebidos,
+                servicosAtuais,
+                nomesProcedimentos,
+                profissionaisPorId
+            );
+        }
+
+        if (possuiDevolucaoPendente) {
+            idsProfissionais = [...new Set(
+                procedimentosValidados.map(item => item.id_profissional)
+            )].sort((a, b) => a - b);
+
+            const profissionaisBloqueados = await bloquearProfissionais(
+                conexaoDB,
+                idSalao,
+                idsProfissionais
+            );
+
+            if (profissionaisBloqueados.length !== idsProfissionais.length) {
+                throw new Error('Um profissional vinculado ao agendamento não foi encontrado.');
             }
         }
 
-        // Obter profissionais únicos e ordenar os IDs
-        idsProfissionais = [
-            ...new Set(
-                procedimentosValidados.map(
-                    procedimento => procedimento.id_profissional
-                )
-            )
-        ].sort((a, b) => a - b);
-
-        // Bloquear registros dos profissionais durante a verificação
-        const placeholders = idsProfissionais.map(() => '?').join(', ');
-
-        const [profissionaisBloqueados] = await conexaoDB.execute(
-            `SELECT id_profissional
-             FROM profissional
-             WHERE id_salao = ?
-             AND id_profissional IN (${placeholders})
-             ORDER BY id_profissional
-             FOR UPDATE`,
-            [idSalao, ...idsProfissionais]
-        );
-
-        if (profissionaisBloqueados.length !== idsProfissionais.length) {
-            await conexaoDB.rollback();
-            transacaoIniciada = false;
-
-            return res.status(400).json({
-                mensagem: 'Um ou mais profissionais são inválidos ou não existem.'
-            });
-        }
-
-        // Verificar conflito de horário para cada profissional
+        // A edição e o cadastro adquirem os bloqueios de profissionais na mesma
+        // ordem e consultam conflitos depois deles.
         for (const idProfissional of idsProfissionais) {
             const [conflitos] = await conexaoDB.execute(
                 `SELECT a.id_agendamento
@@ -918,321 +879,201 @@ router.put('/agendamentos/:id', autenticar, async (req, res) => {
                  AND a.horario_fim > ?
                  AND s.id_profissional = ?
                  LIMIT 1`,
-                [
-                    idSalao,
-                    data,
-                    id,
-                    horario_fim,
-                    horario_inicio,
-                    idProfissional
-                ]
+                [idSalao, data, idAgendamento, horario_fim, horario_inicio, idProfissional]
             );
 
             if (conflitos.length > 0) {
-                await conexaoDB.rollback();
-                transacaoIniciada = false;
-
-                return res.status(400).json({
-                    mensagem: 'O profissional já possui um agendamento nesse horário.'
-                });
+                rejeitar(400, 'O profissional já possui um agendamento nesse horário.');
             }
         }
-
-        // Calcular eventual valor a devolver
-        const valorDevolucao = possuiDevolucaoPendente
-            ? 0
-            : Number(
-                Math.max(0, valorLiquidoRecebido - valor_total).toFixed(2)
-            );
 
         if (possuiDevolucaoPendente) {
-
-            // Com devolução pendente, atualizar somente dados não financeiros
             await conexaoDB.execute(
                 `UPDATE agendamento
-                 SET data = ?,
-                     horario_inicio = ?,
-                     horario_fim = ?,
-                     observacao = ?
-                 WHERE id_agendamento = ?
-                 AND id_salao = ?`,
-                [
-                    data,
-                    horario_inicio,
-                    horario_fim,
-                    observacao ?? null,
-                    id,
-                    idSalao
-                ]
+                 SET data = ?, horario_inicio = ?, horario_fim = ?, observacao = ?
+                 WHERE id_agendamento = ? AND id_salao = ?`,
+                [data, horario_inicio, horario_fim, observacao ?? null, idAgendamento, idSalao]
             );
 
-        } else {
+            await conexaoDB.commit();
+            transacaoIniciada = false;
 
-            // Atualizar agendamento normalmente
-            await conexaoDB.execute(
-                `UPDATE agendamento
-                 SET id_cliente = ?,
-                     data = ?,
-                     horario_inicio = ?,
-                     horario_fim = ?,
-                     valor_total = ?,
-                     percentual_sinal = ?,
-                     valor_sinal = ?,
-                     observacao = ?
-                 WHERE id_agendamento = ?
-                 AND id_salao = ?`,
-                [
-                    id_cliente,
-                    data,
-                    horario_inicio,
-                    horario_fim,
-                    valor_total,
-                    novoPercentualSinal,
-                    novoValorSinal,
-                    observacao ?? null,
-                    id,
-                    idSalao
-                ]
-            );
-
-            // Remover procedimentos anteriores
-            await conexaoDB.execute(
-                `DELETE FROM agendamento_servico
-                 WHERE id_agendamento = ?
-                 AND id_salao = ?`,
-                [id, idSalao]
-            );
-
-            // Inserir procedimentos atualizados
-            for (const procedimento of procedimentosValidados) {
-                await conexaoDB.execute(
-                    `INSERT INTO agendamento_servico (
-                        id_salao,
-                        id_agendamento,
-                        id_procedimento,
-                        id_profissional,
-                        nome_procedimento,
-                        valor,
-                        percentual_remuneracao
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-                    [
-                        idSalao,
-                        id,
-                        procedimento.id_procedimento,
-                        procedimento.id_profissional,
-                        procedimento.nome_procedimento,
-                        procedimento.valor,
-                        procedimento.percentual_remuneracao
-                    ]
-                );
-            }
-
-            // Registrar devolução pendente, se houver valor excedente
-            if (valorDevolucao > 0) {
-                await conexaoDB.execute(
-                    `INSERT INTO devolucao (
-                        id_conta,
-                        valor,
-                        status
-                    ) VALUES (?, ?, 'pendente')`,
-                    [
-                        conta.id_conta,
-                        valorDevolucao
-                    ]
-                );
-
-                await conexaoDB.execute(
-                    `UPDATE conta
-                     SET status = 'devolucao_pendente'
-                     WHERE id_conta = ?`,
-                    [conta.id_conta]
-                );
-
-            } else {
-
-                // Atualizar situação financeira da conta
-                let novoStatusConta;
-
-                if (valorLiquidoRecebido === 0) {
-                    novoStatusConta = 'pendente';
-                } else if (valorLiquidoRecebido < valor_total) {
-                    novoStatusConta = 'parcial';
-                } else {
-                    novoStatusConta = 'quitado';
-                }
-
-                await conexaoDB.execute(
-                    `UPDATE conta
-                     SET status = ?
-                     WHERE id_conta = ?`,
-                    [
-                        novoStatusConta,
-                        conta.id_conta
-                    ]
-                );
-            }
+            return res.status(200).json({
+                mensagem: 'Agendamento atualizado com sucesso.',
+                id_agendamento: idAgendamento,
+                valor_total: Number(agendamento.valor_total),
+                percentual_sinal: Number(agendamento.percentual_sinal),
+                valor_sinal: Number(agendamento.valor_sinal),
+                valor_devolucao: centavosParaDecimal(valorDevolucaoPendenteCentavos)
+            });
         }
 
-        // Confirmar transação
+        const valorDevolucaoCentavos = Math.max(
+            0,
+            valorLiquidoRecebidoCentavos - novoValorTotalCentavos
+        );
+
+        await conexaoDB.execute(
+            `UPDATE agendamento
+             SET id_cliente = ?, data = ?, horario_inicio = ?, horario_fim = ?,
+                 valor_total = ?, percentual_sinal = ?, valor_sinal = ?, observacao = ?
+             WHERE id_agendamento = ? AND id_salao = ?`,
+            [
+                id_cliente,
+                data,
+                horario_inicio,
+                horario_fim,
+                centavosParaDecimal(novoValorTotalCentavos),
+                novoPercentualSinalPontosBase / 100,
+                centavosParaDecimal(novoValorSinalCentavos),
+                observacao ?? null,
+                idAgendamento,
+                idSalao
+            ]
+        );
+
+        await conexaoDB.execute(
+            `DELETE FROM agendamento_servico
+             WHERE id_agendamento = ? AND id_salao = ?`,
+            [idAgendamento, idSalao]
+        );
+
+        for (const procedimento of procedimentosValidados) {
+            await conexaoDB.execute(
+                `INSERT INTO agendamento_servico (
+                    id_salao, id_agendamento, id_procedimento, id_profissional,
+                    nome_procedimento, valor, percentual_remuneracao
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    idSalao,
+                    idAgendamento,
+                    procedimento.id_procedimento,
+                    procedimento.id_profissional,
+                    procedimento.nome_procedimento,
+                    procedimento.valor,
+                    procedimento.percentual_remuneracao
+                ]
+            );
+        }
+
+        if (valorDevolucaoCentavos > 0) {
+            await conexaoDB.execute(
+                `INSERT INTO devolucao (id_conta, valor, status)
+                 VALUES (?, ?, 'pendente')`,
+                [conta.id_conta, centavosParaDecimal(valorDevolucaoCentavos)]
+            );
+
+            await conexaoDB.execute(
+                `UPDATE conta SET status = 'devolucao_pendente'
+                 WHERE id_conta = ?`,
+                [conta.id_conta]
+            );
+        } else {
+            const novoStatusConta = montarStatusConta(
+                totalRecebidoCentavos,
+                totalDevolvidoCentavos,
+                novoValorTotalCentavos
+            );
+
+            await conexaoDB.execute(
+                `UPDATE conta SET status = ? WHERE id_conta = ?`,
+                [novoStatusConta, conta.id_conta]
+            );
+        }
+
         await conexaoDB.commit();
         transacaoIniciada = false;
 
         return res.status(200).json({
             mensagem: 'Agendamento atualizado com sucesso.',
-            id_agendamento: Number(id),
-            valor_total: possuiDevolucaoPendente
-                ? Number(agendamento.valor_total)
-                : valor_total,
-            percentual_sinal: novoPercentualSinal,
-            valor_sinal: novoValorSinal,
-            valor_devolucao: possuiDevolucaoPendente
-                ? valorDevolucaoPendente
-                : valorDevolucao
+            id_agendamento: idAgendamento,
+            valor_total: centavosParaDecimal(novoValorTotalCentavos),
+            percentual_sinal: novoPercentualSinalPontosBase / 100,
+            valor_sinal: centavosParaDecimal(novoValorSinalCentavos),
+            valor_devolucao: centavosParaDecimal(valorDevolucaoCentavos)
         });
-
     } catch (erro) {
+        await desfazerTransacao(conexaoDB, transacaoIniciada);
 
-        // Desfazer transação em caso de erro
-        if (transacaoIniciada) {
-            try {
-                await conexaoDB.rollback();
-            } catch (erroRollback) {
-                console.error('Erro ao desfazer transação:', erroRollback);
-            }
+        if (erro instanceof ErroRequisicao) {
+            return res.status(erro.status).json({ mensagem: erro.message });
         }
 
         console.error('Erro ao editar agendamento:', erro);
-
-        return res.status(500).json({
-            mensagem: 'Erro interno ao editar agendamento.'
-        });
-
+        return res.status(500).json({ mensagem: 'Erro interno ao editar agendamento.' });
     } finally {
-
-        // Liberar conexão
-        if (conexaoDB) {
-            conexaoDB.release();
-        }
+        if (conexaoDB) conexaoDB.release();
     }
 });
 
-
-
+// Excluir agendamento ainda não iniciado e sem qualquer movimentação financeira.
 router.delete('/agendamentos/:id', autenticar, async (req, res) => {
-    const idAgendamento = Number(req.params.id);
-    const idSalao = req.usuario.id_salao;
-
-    if (!Number.isInteger(idAgendamento) || idAgendamento <= 0) {
-        return res.status(400).json({
-            mensagem: 'ID do agendamento inválido.'
-        });
-    }
-
     let conexaoDB;
     let transacaoIniciada = false;
 
     try {
-        conexaoDB = await conexao.getConnection();
+        const idAgendamento = validarIdParametro(req.params.id);
+        const idSalao = req.usuario.id_salao;
 
+        conexaoDB = await conexao.getConnection();
         await conexaoDB.beginTransaction();
         transacaoIniciada = true;
 
-        // Bloqueia o agendamento para impedir alterações concorrentes.
-        const [agendamentos] = await conexaoDB.execute(`
-            SELECT id_agendamento, status
-            FROM agendamento
-            WHERE id_agendamento = ?
-              AND id_salao = ?
-            FOR UPDATE
-        `, [idAgendamento, idSalao]);
+        const [agendamentos] = await conexaoDB.execute(
+            `SELECT status FROM agendamento
+             WHERE id_agendamento = ? AND id_salao = ?
+             FOR UPDATE`,
+            [idAgendamento, idSalao]
+        );
 
-        if (agendamentos.length === 0) {
-            await conexaoDB.rollback();
-            transacaoIniciada = false;
+        if (agendamentos.length === 0) rejeitar(404, 'Agendamento não encontrado.');
 
-            return res.status(404).json({
-                mensagem: 'Agendamento não encontrado.'
-            });
+        if (agendamentos[0].status !== 'nao_iniciado') {
+            rejeitar(400, 'Somente agendamentos não iniciados podem ser excluídos.');
         }
 
-        const agendamento = agendamentos[0];
-
-        if (agendamento.status !== 'nao_iniciado') {
-            await conexaoDB.rollback();
-            transacaoIniciada = false;
-
-            return res.status(400).json({
-                mensagem: 'Somente agendamentos não iniciados podem ser excluídos.'
-            });
-        }
-
-        // Bloqueia a conta para proteger a operação financeira.
-        const [contas] = await conexaoDB.execute(`
-            SELECT id_conta
-            FROM conta
-            WHERE id_agendamento = ?
-            FOR UPDATE
-        `, [idAgendamento]);
+        const [contas] = await conexaoDB.execute(
+            `SELECT id_conta FROM conta
+             WHERE id_agendamento = ?
+             FOR UPDATE`,
+            [idAgendamento]
+        );
 
         if (contas.length === 0) {
-            await conexaoDB.rollback();
-            transacaoIniciada = false;
-
-            return res.status(400).json({
-                mensagem: 'Não foi possível localizar a conta do agendamento.'
-            });
+            rejeitar(400, 'Não foi possível localizar a conta do agendamento.');
         }
 
         const idConta = contas[0].id_conta;
 
-        // Verifica se existe algum recebimento.
-        const [recebimentos] = await conexaoDB.execute(`
-            SELECT id_recebimento
-            FROM recebimento
-            WHERE id_conta = ?
-            LIMIT 1
-            FOR UPDATE
-        `, [idConta]);
+        const [recebimentos] = await conexaoDB.execute(
+            `SELECT id_recebimento FROM recebimento
+             WHERE id_conta = ? ORDER BY id_recebimento
+             FOR UPDATE`,
+            [idConta]
+        );
 
         if (recebimentos.length > 0) {
-            await conexaoDB.rollback();
-            transacaoIniciada = false;
-
-            return res.status(400).json({
-                mensagem: 'Este agendamento possui recebimentos e não pode ser excluído. Registre o cancelamento.'
-            });
+            rejeitar(400, 'Este agendamento possui recebimentos e não pode ser excluído. Registre o cancelamento.');
         }
 
-        // Preserva o histórico de devoluções.
-        const [devolucoes] = await conexaoDB.execute(`
-            SELECT id_devolucao
-            FROM devolucao
-            WHERE id_conta = ?
-            LIMIT 1
-            FOR UPDATE
-        `, [idConta]);
+        const [devolucoes] = await conexaoDB.execute(
+            `SELECT id_devolucao FROM devolucao
+             WHERE id_conta = ? ORDER BY id_devolucao
+             FOR UPDATE`,
+            [idConta]
+        );
 
         if (devolucoes.length > 0) {
-            await conexaoDB.rollback();
-            transacaoIniciada = false;
-
-            return res.status(400).json({
-                mensagem: 'Este agendamento possui devoluções registradas e não pode ser excluído.'
-            });
+            rejeitar(400, 'Este agendamento possui devoluções registradas e não pode ser excluído.');
         }
 
-        // A conta precisa ser excluída antes do agendamento
-        // por causa da chave estrangeira.
-        await conexaoDB.execute(`
-            DELETE FROM conta
-            WHERE id_conta = ?
-        `, [idConta]);
+        await conexaoDB.execute('DELETE FROM conta WHERE id_conta = ?', [idConta]);
 
-        const [resultado] = await conexaoDB.execute(`
-            DELETE FROM agendamento
-            WHERE id_agendamento = ?
-              AND id_salao = ?
-        `, [idAgendamento, idSalao]);
+        const [resultado] = await conexaoDB.execute(
+            `DELETE FROM agendamento
+             WHERE id_agendamento = ? AND id_salao = ?`,
+            [idAgendamento, idSalao]
+        );
 
         if (resultado.affectedRows !== 1) {
             throw new Error('Não foi possível excluir o agendamento.');
@@ -1241,85 +1082,50 @@ router.delete('/agendamentos/:id', autenticar, async (req, res) => {
         await conexaoDB.commit();
         transacaoIniciada = false;
 
-        return res.status(200).json({
-            mensagem: 'Agendamento excluído com sucesso.'
-        });
-
+        return res.status(200).json({ mensagem: 'Agendamento excluído com sucesso.' });
     } catch (erro) {
-        if (transacaoIniciada && conexaoDB) {
-            try {
-                await conexaoDB.rollback();
-            } catch (erroRollback) {
-                console.error('Erro ao desfazer exclusão do agendamento:', erroRollback);
-            }
+        await desfazerTransacao(conexaoDB, transacaoIniciada);
+
+        if (erro instanceof ErroRequisicao) {
+            return res.status(erro.status).json({ mensagem: erro.message });
         }
 
         console.error('Erro ao excluir agendamento:', erro);
-
-        return res.status(500).json({
-            mensagem: 'Erro interno ao excluir agendamento.'
-        });
-
+        return res.status(500).json({ mensagem: 'Erro interno ao excluir agendamento.' });
     } finally {
-        if (conexaoDB) {
-            conexaoDB.release();
-        }
+        if (conexaoDB) conexaoDB.release();
     }
 });
 
-// Iniciar agendamento
+// Iniciar agendamento. O recebimento do sinal não é pré-requisito.
 router.post('/agendamentos/:id/iniciar', autenticar, async (req, res) => {
     let conexaoDB;
     let transacaoIniciada = false;
 
     try {
-        const idAgendamento = Number(req.params.id);
+        const idAgendamento = validarIdParametro(req.params.id);
         const idSalao = req.usuario.id_salao;
 
-        if (!Number.isInteger(idAgendamento) || idAgendamento <= 0) {
-            return res.status(400).json({
-                mensagem: 'ID do agendamento inválido.'
-            });
-        }
-
         conexaoDB = await conexao.getConnection();
-
         await conexaoDB.beginTransaction();
         transacaoIniciada = true;
 
         const [agendamentos] = await conexaoDB.execute(
-            `SELECT id_agendamento, status
-             FROM agendamento
-             WHERE id_agendamento = ?
-             AND id_salao = ?
+            `SELECT status FROM agendamento
+             WHERE id_agendamento = ? AND id_salao = ?
              FOR UPDATE`,
             [idAgendamento, idSalao]
         );
 
-        if (agendamentos.length === 0) {
-            await conexaoDB.rollback();
-            transacaoIniciada = false;
-
-            return res.status(404).json({
-                mensagem: 'Agendamento não encontrado.'
-            });
-        }
+        if (agendamentos.length === 0) rejeitar(404, 'Agendamento não encontrado.');
 
         if (agendamentos[0].status !== 'nao_iniciado') {
-            await conexaoDB.rollback();
-            transacaoIniciada = false;
-
-            return res.status(400).json({
-                mensagem: 'Somente agendamentos não iniciados podem ser iniciados.'
-            });
+            rejeitar(400, 'Somente agendamentos não iniciados podem ser iniciados.');
         }
 
         await conexaoDB.execute(
-            `UPDATE agendamento
-             SET status = 'em_andamento'
-             WHERE id_agendamento = ?
-             AND id_salao = ?
-             AND status = 'nao_iniciado'`,
+            `UPDATE agendamento SET status = 'em_andamento'
+             WHERE id_agendamento = ? AND id_salao = ? AND status = 'nao_iniciado'`,
             [idAgendamento, idSalao]
         );
 
@@ -1331,82 +1137,49 @@ router.post('/agendamentos/:id/iniciar', autenticar, async (req, res) => {
             id_agendamento: idAgendamento,
             status: 'em_andamento'
         });
-
     } catch (erro) {
-        if (transacaoIniciada && conexaoDB) {
-            try {
-                await conexaoDB.rollback();
-            } catch (erroRollback) {
-                console.error('Erro ao desfazer início do agendamento:', erroRollback);
-            }
+        await desfazerTransacao(conexaoDB, transacaoIniciada);
+
+        if (erro instanceof ErroRequisicao) {
+            return res.status(erro.status).json({ mensagem: erro.message });
         }
 
         console.error('Erro ao iniciar agendamento:', erro);
-
-        return res.status(500).json({
-            mensagem: 'Erro interno ao iniciar agendamento.'
-        });
-
+        return res.status(500).json({ mensagem: 'Erro interno ao iniciar agendamento.' });
     } finally {
-        if (conexaoDB) {
-            conexaoDB.release();
-        }
+        if (conexaoDB) conexaoDB.release();
     }
 });
 
-// Concluir agendamento
+// Concluir agendamento.
 router.post('/agendamentos/:id/concluir', autenticar, async (req, res) => {
     let conexaoDB;
     let transacaoIniciada = false;
 
     try {
-        const idAgendamento = Number(req.params.id);
+        const idAgendamento = validarIdParametro(req.params.id);
         const idSalao = req.usuario.id_salao;
 
-        if (!Number.isInteger(idAgendamento) || idAgendamento <= 0) {
-            return res.status(400).json({
-                mensagem: 'ID do agendamento inválido.'
-            });
-        }
-
         conexaoDB = await conexao.getConnection();
-
         await conexaoDB.beginTransaction();
         transacaoIniciada = true;
 
         const [agendamentos] = await conexaoDB.execute(
-            `SELECT id_agendamento, status
-             FROM agendamento
-             WHERE id_agendamento = ?
-             AND id_salao = ?
+            `SELECT status FROM agendamento
+             WHERE id_agendamento = ? AND id_salao = ?
              FOR UPDATE`,
             [idAgendamento, idSalao]
         );
 
-        if (agendamentos.length === 0) {
-            await conexaoDB.rollback();
-            transacaoIniciada = false;
-
-            return res.status(404).json({
-                mensagem: 'Agendamento não encontrado.'
-            });
-        }
+        if (agendamentos.length === 0) rejeitar(404, 'Agendamento não encontrado.');
 
         if (agendamentos[0].status !== 'em_andamento') {
-            await conexaoDB.rollback();
-            transacaoIniciada = false;
-
-            return res.status(400).json({
-                mensagem: 'Somente agendamentos em andamento podem ser concluídos.'
-            });
+            rejeitar(400, 'Somente agendamentos em andamento podem ser concluídos.');
         }
 
         await conexaoDB.execute(
-            `UPDATE agendamento
-             SET status = 'concluido'
-             WHERE id_agendamento = ?
-             AND id_salao = ?
-             AND status = 'em_andamento'`,
+            `UPDATE agendamento SET status = 'concluido'
+             WHERE id_agendamento = ? AND id_salao = ? AND status = 'em_andamento'`,
             [idAgendamento, idSalao]
         );
 
@@ -1418,82 +1191,318 @@ router.post('/agendamentos/:id/concluir', autenticar, async (req, res) => {
             id_agendamento: idAgendamento,
             status: 'concluido'
         });
-
     } catch (erro) {
-        if (transacaoIniciada && conexaoDB) {
-            try {
-                await conexaoDB.rollback();
-            } catch (erroRollback) {
-                console.error('Erro ao desfazer conclusão do agendamento:', erroRollback);
-            }
+        await desfazerTransacao(conexaoDB, transacaoIniciada);
+
+        if (erro instanceof ErroRequisicao) {
+            return res.status(erro.status).json({ mensagem: erro.message });
         }
 
         console.error('Erro ao concluir agendamento:', erro);
-
-        return res.status(500).json({
-            mensagem: 'Erro interno ao concluir agendamento.'
-        });
-
+        return res.status(500).json({ mensagem: 'Erro interno ao concluir agendamento.' });
     } finally {
-        if (conexaoDB) {
-            conexaoDB.release();
-        }
+        if (conexaoDB) conexaoDB.release();
     }
 });
 
-// Registrar devolução como realizada
+// Registrar um recebimento. Sinal e pagamento são movimentos distintos, mas ambos compõem o total recebido da conta.
+router.post('/agendamentos/:id/recebimentos', autenticar, async (req, res) => {
+    let conexaoDB;
+    let transacaoIniciada = false;
+
+    try {
+        const idAgendamento = validarIdParametro(req.params.id);
+        const idSalao = req.usuario.id_salao;
+        const { valor, tipo, forma_pagamento } = req.body ?? {};
+        const valorCentavos = valorParaCentavos(valor, false);
+
+        if (valorCentavos === null) {
+            rejeitar(400, 'Valor do recebimento inválido. Informe um valor positivo com no máximo duas casas decimais.');
+        }
+
+        if (!['sinal', 'pagamento'].includes(tipo)) {
+            rejeitar(400, 'Tipo de recebimento inválido.');
+        }
+
+        if (!FORMAS_PAGAMENTO.has(forma_pagamento)) {
+            rejeitar(400, 'Forma de pagamento inválida.');
+        }
+
+        conexaoDB = await conexao.getConnection();
+        await configurarReadCommitted(conexaoDB);
+        await conexaoDB.beginTransaction();
+        transacaoIniciada = true;
+
+        // A ordem de bloqueio é sempre agendamento -> conta -> recebimentos/devoluções.
+        const [agendamentos] = await conexaoDB.execute(
+            `SELECT id_agendamento, status, valor_total, percentual_sinal, valor_sinal
+             FROM agendamento
+             WHERE id_agendamento = ? AND id_salao = ?
+             FOR UPDATE`,
+            [idAgendamento, idSalao]
+        );
+
+        if (agendamentos.length === 0) rejeitar(404, 'Agendamento não encontrado.');
+
+        const agendamento = agendamentos[0];
+
+        if (agendamento.status === 'cancelado') {
+            rejeitar(400, 'Não é possível registrar recebimentos em um agendamento cancelado.');
+        }
+
+        const [contas] = await conexaoDB.execute(
+            `SELECT id_conta, status FROM conta
+             WHERE id_agendamento = ?
+             FOR UPDATE`,
+            [idAgendamento]
+        );
+
+        if (contas.length === 0) {
+            throw new Error('Conta do agendamento não encontrada.');
+        }
+
+        const conta = contas[0];
+
+        const [recebimentos] = await conexaoDB.execute(
+            `SELECT id_recebimento, valor, tipo
+             FROM recebimento
+             WHERE id_conta = ?
+             ORDER BY id_recebimento
+             FOR UPDATE`,
+            [conta.id_conta]
+        );
+
+        const [devolucoes] = await conexaoDB.execute(
+            `SELECT id_devolucao, valor, status
+             FROM devolucao
+             WHERE id_conta = ?
+             ORDER BY id_devolucao
+             FOR UPDATE`,
+            [conta.id_conta]
+        );
+
+        if (devolucoes.some(item => item.status === 'pendente')) {
+            rejeitar(400, 'Não é possível registrar novos recebimentos enquanto houver uma devolução pendente.');
+        }
+
+        if (tipo === 'sinal') {
+            if (agendamento.status === 'concluido') {
+                rejeitar(400, 'Não é possível registrar sinal após a conclusão do agendamento.');
+            }
+
+            const valorSinalCentavos = decimalBancoParaCentavos(agendamento.valor_sinal);
+
+            if (valorSinalCentavos <= 0) {
+                rejeitar(400, 'Este agendamento não possui sinal configurado.');
+            }
+
+            const sinalRecebidoCentavos = recebimentos
+                .filter(item => item.tipo === 'sinal')
+                .reduce((total, item) => total + decimalBancoParaCentavos(item.valor), 0);
+
+            if (sinalRecebidoCentavos + valorCentavos > valorSinalCentavos) {
+                rejeitar(400, 'O recebimento ultrapassa o valor de sinal configurado.');
+            }
+        }
+
+        const totalRecebidoCentavos = recebimentos.reduce(
+            (total, item) => total + decimalBancoParaCentavos(item.valor),
+            0
+        );
+        const totalDevolvidoCentavos = devolucoes
+            .filter(item => item.status === 'realizada')
+            .reduce((total, item) => total + decimalBancoParaCentavos(item.valor), 0);
+        const valorTotalCentavos = decimalBancoParaCentavos(agendamento.valor_total);
+        const novoLiquidoRecebidoCentavos =
+            totalRecebidoCentavos + valorCentavos - totalDevolvidoCentavos;
+
+        if (novoLiquidoRecebidoCentavos > valorTotalCentavos) {
+            rejeitar(400, 'O recebimento ultrapassa o valor total ainda devido pelo agendamento.');
+        }
+
+        if (novoLiquidoRecebidoCentavos < 0) {
+            throw new Error('O total devolvido ultrapassa o total recebido.');
+        }
+
+        const [resultadoRecebimento] = await conexaoDB.execute(
+            `INSERT INTO recebimento (id_conta, valor, tipo, data_recebimento, forma_pagamento)
+             VALUES (?, ?, ?, NOW(), ?)`,
+            [conta.id_conta, centavosParaDecimal(valorCentavos), tipo, forma_pagamento]
+        );
+
+        const novoStatusConta = montarStatusConta(
+            totalRecebidoCentavos + valorCentavos,
+            totalDevolvidoCentavos,
+            valorTotalCentavos
+        );
+
+        await conexaoDB.execute(
+            `UPDATE conta SET status = ? WHERE id_conta = ?`,
+            [novoStatusConta, conta.id_conta]
+        );
+
+        await conexaoDB.commit();
+        transacaoIniciada = false;
+
+        return res.status(201).json({
+            mensagem: 'Recebimento registrado com sucesso.',
+            id_recebimento: resultadoRecebimento.insertId,
+            id_agendamento: idAgendamento,
+            valor: centavosParaDecimal(valorCentavos),
+            tipo,
+            forma_pagamento,
+            status_conta: novoStatusConta
+        });
+    } catch (erro) {
+        await desfazerTransacao(conexaoDB, transacaoIniciada);
+
+        if (erro instanceof ErroRequisicao) {
+            return res.status(erro.status).json({ mensagem: erro.message });
+        }
+
+        console.error('Erro ao registrar recebimento:', erro);
+        return res.status(500).json({ mensagem: 'Erro interno ao registrar o recebimento.' });
+    } finally {
+        if (conexaoDB) conexaoDB.release();
+    }
+});
+
+// Cancelar agendamento que ainda não começou, mas já possui recebimento.
+router.post('/agendamentos/:id/cancelar', autenticar, async (req, res) => {
+    let conexaoDB;
+    let transacaoIniciada = false;
+
+    try {
+        const idAgendamento = validarIdParametro(req.params.id);
+        const idSalao = req.usuario.id_salao;
+
+        conexaoDB = await conexao.getConnection();
+        await conexaoDB.beginTransaction();
+        transacaoIniciada = true;
+
+        const [agendamentos] = await conexaoDB.execute(
+            `SELECT status FROM agendamento
+             WHERE id_agendamento = ? AND id_salao = ?
+             FOR UPDATE`,
+            [idAgendamento, idSalao]
+        );
+
+        if (agendamentos.length === 0) rejeitar(404, 'Agendamento não encontrado.');
+
+        if (agendamentos[0].status !== 'nao_iniciado') {
+            rejeitar(400, 'Somente agendamentos não iniciados podem ser cancelados.');
+        }
+
+        const [contas] = await conexaoDB.execute(
+            `SELECT id_conta FROM conta
+             WHERE id_agendamento = ?
+             FOR UPDATE`,
+            [idAgendamento]
+        );
+
+        if (contas.length === 0) {
+            throw new Error('Conta do agendamento não encontrada.');
+        }
+
+        const idConta = contas[0].id_conta;
+
+        const [recebimentos] = await conexaoDB.execute(
+            `SELECT id_recebimento
+             FROM recebimento
+             WHERE id_conta = ?
+             ORDER BY id_recebimento
+             FOR UPDATE`,
+            [idConta]
+        );
+
+        if (recebimentos.length === 0) {
+            rejeitar(400, 'Este agendamento não possui recebimentos. Exclua-o em vez de cancelá-lo.');
+        }
+
+        const [devolucoesPendentes] = await conexaoDB.execute(
+            `SELECT id_devolucao
+             FROM devolucao
+             WHERE id_conta = ?
+             AND status = 'pendente'
+             ORDER BY id_devolucao
+             FOR UPDATE`,
+            [idConta]
+        );
+
+        await conexaoDB.execute(
+            `UPDATE agendamento SET status = 'cancelado'
+             WHERE id_agendamento = ? AND id_salao = ?`,
+            [idAgendamento, idSalao]
+        );
+
+        const novoStatusConta = devolucoesPendentes.length > 0
+            ? 'devolucao_pendente'
+            : 'encerrado';
+
+        await conexaoDB.execute(
+            `UPDATE conta SET status = ? WHERE id_conta = ?`,
+            [novoStatusConta, idConta]
+        );
+
+        await conexaoDB.commit();
+        transacaoIniciada = false;
+
+        return res.status(200).json({
+            mensagem: 'Agendamento cancelado com sucesso.',
+            id_agendamento: idAgendamento,
+            status: 'cancelado',
+            status_conta: novoStatusConta
+        });
+    } catch (erro) {
+        await desfazerTransacao(conexaoDB, transacaoIniciada);
+
+        if (erro instanceof ErroRequisicao) {
+            return res.status(erro.status).json({ mensagem: erro.message });
+        }
+
+        console.error('Erro ao cancelar agendamento:', erro);
+        return res.status(500).json({ mensagem: 'Erro interno ao cancelar o agendamento.' });
+    } finally {
+        if (conexaoDB) conexaoDB.release();
+    }
+});
+
+// Registrar devolução como realizada. Armazena apenas valor e data/hora,
+// conforme a regra definida para a primeira versão.
 router.patch('/devolucoes/:id/realizar', autenticar, async (req, res) => {
     let conexaoDB;
     let transacaoIniciada = false;
 
     try {
-        const { id } = req.params;
+        const idDevolucao = validarIdParametro(req.params.id, 'Devolução');
         const idSalao = req.usuario.id_salao;
 
-        // Validar ID da devolução
-        if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
-            return res.status(400).json({
-                mensagem: 'ID da devolução inválido.'
-            });
-        }
-
         conexaoDB = await conexao.getConnection();
-
+        await configurarReadCommitted(conexaoDB);
         await conexaoDB.beginTransaction();
         transacaoIniciada = true;
 
-        // Localizar a devolução e identificar seu agendamento
+        // Consulta inicial identifica os pais. Os bloqueios efetivos são
+        // adquiridos na ordem agendamento -> conta -> devoluções.
         const [registros] = await conexaoDB.execute(
             `SELECT d.id_conta, c.id_agendamento
              FROM devolucao d
-             INNER JOIN conta c
-                ON c.id_conta = d.id_conta
-             INNER JOIN agendamento a
-                ON a.id_agendamento = c.id_agendamento
-             WHERE d.id_devolucao = ?
-             AND a.id_salao = ?`,
-            [id, idSalao]
+             INNER JOIN conta c ON c.id_conta = d.id_conta
+             INNER JOIN agendamento a ON a.id_agendamento = c.id_agendamento
+             WHERE d.id_devolucao = ? AND a.id_salao = ?`,
+            [idDevolucao, idSalao]
         );
 
-        if (registros.length === 0) {
-            await conexaoDB.rollback();
-            transacaoIniciada = false;
+        if (registros.length === 0) rejeitar(404, 'Devolução não encontrada.');
 
-            return res.status(404).json({
-                mensagem: 'Devolução não encontrada.'
-            });
-        }
+        const { id_conta: idConta, id_agendamento: idAgendamento } = registros[0];
 
-        const { id_conta, id_agendamento } = registros[0];
-
-        // Bloquear agendamento
         const [agendamentos] = await conexaoDB.execute(
             `SELECT status, valor_total
              FROM agendamento
-             WHERE id_agendamento = ?
-             AND id_salao = ?
+             WHERE id_agendamento = ? AND id_salao = ?
              FOR UPDATE`,
-            [id_agendamento, idSalao]
+            [idAgendamento, idSalao]
         );
 
         if (agendamentos.length === 0) {
@@ -1502,135 +1511,71 @@ router.patch('/devolucoes/:id/realizar', autenticar, async (req, res) => {
 
         const agendamento = agendamentos[0];
 
-        // Bloquear conta
         const [contas] = await conexaoDB.execute(
             `SELECT id_conta
              FROM conta
-             WHERE id_conta = ?
-             AND id_agendamento = ?
+             WHERE id_conta = ? AND id_agendamento = ?
              FOR UPDATE`,
-            [id_conta, id_agendamento]
+            [idConta, idAgendamento]
         );
 
         if (contas.length === 0) {
             throw new Error('Conta da devolução não encontrada.');
         }
 
-        // Bloquear devoluções da conta
         const [devolucoes] = await conexaoDB.execute(
-            `SELECT id_devolucao, status
+            `SELECT id_devolucao, valor, status
              FROM devolucao
              WHERE id_conta = ?
              ORDER BY id_devolucao
              FOR UPDATE`,
-            [id_conta]
+            [idConta]
         );
 
         const devolucaoAtual = devolucoes.find(
-            devolucao => Number(devolucao.id_devolucao) === Number(id)
+            item => Number(item.id_devolucao) === idDevolucao
         );
 
-        if (!devolucaoAtual) {
-            throw new Error('Devolução não encontrada na conta.');
-        }
-
-        // Impedir que uma devolução seja realizada duas vezes
+        if (!devolucaoAtual) rejeitar(404, 'Devolução não encontrada.');
         if (devolucaoAtual.status === 'realizada') {
-            await conexaoDB.rollback();
-            transacaoIniciada = false;
-
-            return res.status(400).json({
-                mensagem: 'Esta devolução já foi realizada.'
-            });
+            rejeitar(400, 'Esta devolução já foi realizada.');
         }
 
-        // Registrar a devolução efetivamente realizada
         await conexaoDB.execute(
             `UPDATE devolucao
-             SET status = 'realizada',
-                 data_devolucao = NOW()
-             WHERE id_devolucao = ?
-             AND id_conta = ?
-             AND status = 'pendente'`,
-            [id, id_conta]
+             SET status = 'realizada', data_devolucao = NOW()
+             WHERE id_devolucao = ? AND id_conta = ? AND status = 'pendente'`,
+            [idDevolucao, idConta]
         );
 
-        // Verificar se ainda existem outras devoluções pendentes
-        const possuiOutrasPendentes = devolucoes.some(
-            devolucao =>
-                Number(devolucao.id_devolucao) !== Number(id) &&
-                devolucao.status === 'pendente'
+        const existemOutrasPendentes = devolucoes.some(
+            item => Number(item.id_devolucao) !== idDevolucao && item.status === 'pendente'
         );
 
         let novoStatusConta;
 
-        if (possuiOutrasPendentes) {
-
-            // Manter a conta aguardando as demais devoluções
+        if (existemOutrasPendentes) {
             novoStatusConta = 'devolucao_pendente';
-
         } else if (agendamento.status === 'cancelado') {
-
-            // Agendamento cancelado não volta a gerar valores a receber
             novoStatusConta = 'encerrado';
-
         } else {
-
-            // Consultar totais financeiros atualizados
             const [financeiro] = await conexaoDB.execute(
                 `SELECT
-                    COALESCE((
-                        SELECT SUM(valor)
-                        FROM recebimento
-                        WHERE id_conta = ?
-                    ), 0) AS total_recebido,
-
-                    COALESCE((
-                        SELECT SUM(valor)
-                        FROM devolucao
-                        WHERE id_conta = ?
-                        AND status = 'realizada'
-                    ), 0) AS total_devolvido`,
-                [id_conta, id_conta]
+                    COALESCE((SELECT SUM(valor) FROM recebimento WHERE id_conta = ?), 0) AS total_recebido,
+                    COALESCE((SELECT SUM(valor) FROM devolucao WHERE id_conta = ? AND status = 'realizada'), 0) AS total_devolvido`,
+                [idConta, idConta]
             );
 
-            const totalRecebido = Number(
-                financeiro[0].total_recebido
+            novoStatusConta = montarStatusConta(
+                decimalBancoParaCentavos(financeiro[0].total_recebido),
+                decimalBancoParaCentavos(financeiro[0].total_devolvido),
+                decimalBancoParaCentavos(agendamento.valor_total)
             );
-
-            const totalDevolvido = Number(
-                financeiro[0].total_devolvido
-            );
-
-            const valorLiquidoRecebido = Math.round(
-                (totalRecebido - totalDevolvido) * 100
-            );
-
-            const valorTotal = Math.round(
-                Number(agendamento.valor_total) * 100
-            );
-
-            if (valorLiquidoRecebido < 0) {
-                throw new Error(
-                    'O total devolvido ultrapassa o total recebido.'
-                );
-            }
-
-            if (valorLiquidoRecebido === 0) {
-                novoStatusConta = 'pendente';
-            } else if (valorLiquidoRecebido < valorTotal) {
-                novoStatusConta = 'parcial';
-            } else {
-                novoStatusConta = 'quitado';
-            }
         }
 
-        // Atualizar situação financeira da conta
         await conexaoDB.execute(
-            `UPDATE conta
-             SET status = ?
-             WHERE id_conta = ?`,
-            [novoStatusConta, id_conta]
+            `UPDATE conta SET status = ? WHERE id_conta = ?`,
+            [novoStatusConta, idConta]
         );
 
         await conexaoDB.commit();
@@ -1638,32 +1583,21 @@ router.patch('/devolucoes/:id/realizar', autenticar, async (req, res) => {
 
         return res.status(200).json({
             mensagem: 'Devolução registrada como realizada.',
-            id_devolucao: Number(id),
+            id_devolucao: idDevolucao,
             status: 'realizada',
             status_conta: novoStatusConta
         });
-
     } catch (erro) {
+        await desfazerTransacao(conexaoDB, transacaoIniciada);
 
-        if (transacaoIniciada) {
-            try {
-                await conexaoDB.rollback();
-            } catch (erroRollback) {
-                console.error('Erro ao desfazer transação:', erroRollback);
-            }
+        if (erro instanceof ErroRequisicao) {
+            return res.status(erro.status).json({ mensagem: erro.message });
         }
 
         console.error('Erro ao realizar devolução:', erro);
-
-        return res.status(500).json({
-            mensagem: 'Erro interno ao registrar a devolução.'
-        });
-
+        return res.status(500).json({ mensagem: 'Erro interno ao registrar a devolução.' });
     } finally {
-
-        if (conexaoDB) {
-            conexaoDB.release();
-        }
+        if (conexaoDB) conexaoDB.release();
     }
 });
 
