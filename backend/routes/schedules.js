@@ -369,6 +369,205 @@ router.get('/agendamentos', autenticar, async (req, res) => {
     }
 });
 
+// buscar agendamentos
+router.get('/agendamentos/:id', autenticar, async (req, res) => {
+    let conexaoDB;
+    let transacaoIniciada = false;
+
+    try {
+        const idAgendamento = validarIdParametro(req.params.id);
+        const idSalao = req.usuario.id_salao;
+
+        conexaoDB = await conexao.getConnection();
+        await conexaoDB.beginTransaction();
+        transacaoIniciada = true;
+
+        const [agendamentos] = await conexaoDB.execute(
+            `SELECT
+                a.id_agendamento AS id,
+                a.id_cliente AS cliente_id,
+                c.nome AS cliente,
+                DATE_FORMAT(a.data, '%Y-%m-%d') AS data,
+                TIME_FORMAT(a.horario_inicio, '%H:%i:%s') AS horario_inicio,
+                TIME_FORMAT(a.horario_fim, '%H:%i:%s') AS horario_fim,
+                a.valor_total AS valor,
+                a.percentual_sinal,
+                a.valor_sinal,
+                a.status,
+                a.observacao AS observacoes,
+                co.id_conta,
+                DATE_FORMAT(co.data_criacao, '%Y-%m-%d %H:%i:%s') AS conta_data_criacao,
+                co.status AS status_conta
+             FROM agendamento a
+             INNER JOIN cliente c
+                ON c.id_cliente = a.id_cliente
+                AND c.id_salao = a.id_salao
+             LEFT JOIN conta co
+                ON co.id_agendamento = a.id_agendamento
+             WHERE a.id_agendamento = ?
+             AND a.id_salao = ?`,
+            [idAgendamento, idSalao]
+        );
+
+        if (agendamentos.length === 0) {
+            rejeitar(404, 'Agendamento não encontrado.');
+        }
+
+        const agendamento = agendamentos[0];
+
+        if (!agendamento.id_conta) {
+            throw new Error('Conta do agendamento não encontrada.');
+        }
+
+        const [procedimentos] = await conexaoDB.execute(
+            `SELECT
+                s.id_procedimento,
+                s.id_profissional,
+                s.nome_procedimento AS procedimento,
+                p.nome AS profissional,
+                s.valor,
+                s.percentual_remuneracao
+             FROM agendamento_servico s
+             INNER JOIN profissional p
+                ON p.id_profissional = s.id_profissional
+                AND p.id_salao = s.id_salao
+             WHERE s.id_agendamento = ?
+             AND s.id_salao = ?
+             ORDER BY s.id_agendamento_servico`,
+            [idAgendamento, idSalao]
+        );
+
+        const [recebimentos] = await conexaoDB.execute(
+            `SELECT
+                id_recebimento,
+                valor,
+                tipo,
+                forma_pagamento,
+                DATE_FORMAT(data_recebimento, '%Y-%m-%d %H:%i:%s') AS data_recebimento
+             FROM recebimento
+             WHERE id_conta = ?
+             ORDER BY id_recebimento`,
+            [agendamento.id_conta]
+        );
+
+        const [devolucoes] = await conexaoDB.execute(
+            `SELECT
+                id_devolucao,
+                valor,
+                status,
+                DATE_FORMAT(data_criacao, '%Y-%m-%d %H:%i:%s') AS data_criacao,
+                DATE_FORMAT(data_devolucao, '%Y-%m-%d %H:%i:%s') AS data_devolucao
+             FROM devolucao
+             WHERE id_conta = ?
+             ORDER BY id_devolucao`,
+            [agendamento.id_conta]
+        );
+
+        const totalRecebidoCentavos = recebimentos.reduce(
+            (total, recebimento) => total + decimalBancoParaCentavos(recebimento.valor),
+            0
+        );
+        const totalDevolvidoCentavos = devolucoes
+            .filter(devolucao => devolucao.status === 'realizada')
+            .reduce(
+                (total, devolucao) => total + decimalBancoParaCentavos(devolucao.valor),
+                0
+            );
+        const totalDevolucaoPendenteCentavos = devolucoes
+            .filter(devolucao => devolucao.status === 'pendente')
+            .reduce(
+                (total, devolucao) => total + decimalBancoParaCentavos(devolucao.valor),
+                0
+            );
+        const valorTotalCentavos = decimalBancoParaCentavos(agendamento.valor);
+        const valorLiquidoRecebidoCentavos =
+            totalRecebidoCentavos - totalDevolvidoCentavos;
+        const saldoNaoAplicavel =
+            agendamento.status_conta === 'encerrado' ||
+            agendamento.status_conta === 'devolucao_pendente' ||
+            totalDevolucaoPendenteCentavos > 0;
+
+        if (valorLiquidoRecebidoCentavos < 0) {
+            throw new Error('O total devolvido ultrapassa o total recebido.');
+        }
+
+        if (!saldoNaoAplicavel && valorLiquidoRecebidoCentavos > valorTotalCentavos) {
+            throw new Error('O total líquido recebido ultrapassa o valor total do agendamento.');
+        }
+
+        const saldoRestanteCentavos = saldoNaoAplicavel
+            ? null
+            : valorTotalCentavos - valorLiquidoRecebidoCentavos;
+
+        await conexaoDB.commit();
+        transacaoIniciada = false;
+
+        return res.json({
+            id: agendamento.id,
+            cliente_id: agendamento.cliente_id,
+            cliente: agendamento.cliente,
+            data: agendamento.data,
+            horario_inicio: agendamento.horario_inicio,
+            horario_fim: agendamento.horario_fim,
+            valor: Number(agendamento.valor),
+            percentual_sinal: Number(agendamento.percentual_sinal),
+            valor_sinal: Number(agendamento.valor_sinal),
+            status: agendamento.status,
+            observacoes: agendamento.observacoes,
+            procedimentos: procedimentos.map(procedimento => ({
+                id_procedimento: procedimento.id_procedimento,
+                id_profissional: procedimento.id_profissional,
+                procedimento: procedimento.procedimento,
+                profissional: procedimento.profissional,
+                valor: Number(procedimento.valor),
+                percentual_remuneracao: Number(procedimento.percentual_remuneracao)
+            })),
+            conta: {
+                id_conta: agendamento.id_conta,
+                data_criacao: agendamento.conta_data_criacao,
+                status: agendamento.status_conta
+            },
+            recebimentos: recebimentos.map(recebimento => ({
+                id_recebimento: recebimento.id_recebimento,
+                valor: Number(recebimento.valor),
+                tipo: recebimento.tipo,
+                forma_pagamento: recebimento.forma_pagamento,
+                data_recebimento: recebimento.data_recebimento
+            })),
+            devolucoes: devolucoes.map(devolucao => ({
+                id_devolucao: devolucao.id_devolucao,
+                valor: Number(devolucao.valor),
+                status: devolucao.status,
+                data_criacao: devolucao.data_criacao,
+                data_devolucao: devolucao.data_devolucao
+            })),
+            financeiro: {
+                total_recebido: centavosParaDecimal(totalRecebidoCentavos),
+                total_devolvido: centavosParaDecimal(totalDevolvidoCentavos),
+                total_devolucao_pendente: centavosParaDecimal(
+                    totalDevolucaoPendenteCentavos
+                ),
+                saldo_restante: saldoRestanteCentavos === null
+                    ? null
+                    : centavosParaDecimal(saldoRestanteCentavos)
+            }
+        });
+    } catch (erro) {
+        await desfazerTransacao(conexaoDB, transacaoIniciada);
+
+        if (erro instanceof ErroRequisicao) {
+            return res.status(erro.status).json({ mensagem: erro.message });
+        }
+
+        console.error('Erro ao buscar detalhes do agendamento:', erro);
+        return res.status(500).json({
+            mensagem: 'Erro ao buscar detalhes do agendamento.'
+        });
+    } finally {
+        if (conexaoDB) conexaoDB.release();
+    }
+});
+
 // Cadastrar agendamento.
 router.post('/agendamentos', autenticar, async (req, res) => {
     let conexaoDB;
