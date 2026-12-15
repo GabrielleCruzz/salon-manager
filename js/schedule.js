@@ -44,7 +44,6 @@
     const editTitle = document.getElementById("titulo-edt-agendamento");
     const editButton = document.getElementById("btn-editar-agendamento");
     const saveEditButton = document.getElementById("btn-salvar-edicao");
-    const cancelEditButton = document.getElementById("btn-cancelar-edicao");
     const closeDetailsButton = document.getElementById("btn-fechar-detalhes");
     const deleteButton = document.getElementById("btn-excluir-atendimento");
     const cancelAppointmentButton = document.getElementById("btn-cancelar-atendimento");
@@ -74,6 +73,14 @@
 
     let catalogPromise = null;
     let procedureFieldId = 0;
+    const autocompleteControllers = new WeakMap();
+
+    class ErroExibivel extends Error {
+        constructor(message) {
+            super(message);
+            this.name = "ErroExibivel";
+        }
+    }
 
     function localDate(date = new Date()) {
         return [
@@ -149,6 +156,16 @@
         element.classList.toggle("mensagem-aviso", type === "warning");
     }
 
+    function tratarErro(element, error, fallbackMessage, prefix = "", type = "error") {
+        if (error instanceof ErroExibivel) {
+            showMessage(element, `${prefix}${error.message}`, type);
+            return;
+        }
+
+        console.error(error);
+        showMessage(element, fallbackMessage, type);
+    }
+
     function redirectToLogin() {
         localStorage.removeItem(TOKEN_KEY);
         window.location.href = "../index.html";
@@ -158,26 +175,30 @@
         const token = localStorage.getItem(TOKEN_KEY);
         if (!token) {
             redirectToLogin();
-            throw new Error("Sua sessão expirou. Entre novamente.");
+            throw new ErroExibivel("Sua sessão expirou. Entre novamente.");
         }
 
         const headers = { Authorization: `Bearer ${token}` };
         if (options.body !== undefined) headers["Content-Type"] = "application/json";
+
+        const requestBody = options.body === undefined
+            ? undefined
+            : JSON.stringify(options.body);
 
         let response;
         try {
             response = await fetch(`${API_BASE}${path}`, {
                 method: options.method || "GET",
                 headers,
-                body: options.body === undefined ? undefined : JSON.stringify(options.body)
+                body: requestBody
             });
         } catch {
-            throw new Error("Não foi possível conectar ao servidor.");
+            throw new ErroExibivel("Não foi possível conectar ao servidor.");
         }
 
         if (response.status === 401) {
             redirectToLogin();
-            throw new Error("Sua sessão expirou. Entre novamente.");
+            throw new ErroExibivel("Sua sessão expirou. Entre novamente.");
         }
 
         const responseText = await response.text();
@@ -186,12 +207,17 @@
             try {
                 data = JSON.parse(responseText);
             } catch {
-                throw new Error("O servidor retornou uma resposta inválida.");
+                throw new ErroExibivel("O servidor retornou uma resposta inválida.");
             }
         }
 
         if (!response.ok) {
-            throw new Error(data?.mensagem || "Não foi possível concluir a operação.");
+            const mensagemBackend = typeof data?.mensagem === "string"
+                ? data.mensagem.trim()
+                : "";
+            throw new ErroExibivel(
+                mensagemBackend || "Não foi possível concluir a operação."
+            );
         }
 
         return data;
@@ -211,17 +237,19 @@
                 try {
                     const data = await apiRequest(path);
                     if (!Array.isArray(data)) {
-                        throw new Error(`Não foi possível carregar ${label}.`);
+                        throw new Error(`Resposta inválida ao carregar ${label}.`);
                     }
                     state[key] = data;
                     return null;
                 } catch (error) {
-                    return `${label}: ${error.message}`;
+                    return error;
                 }
             }));
 
             state.catalogErrors = results.filter(Boolean);
             state.catalogsReady = state.catalogErrors.length === 0;
+            createAddProcedure.disabled = !state.procedures.length || !state.professionals.length;
+            editAddProcedure.disabled = !state.procedures.length || !state.professionals.length;
             return state.catalogsReady;
         })();
 
@@ -234,9 +262,10 @@
 
     function showCatalogError(element) {
         if (state.catalogErrors.length) {
-            showMessage(
+            tratarErro(
                 element,
-                `Não foi possível carregar os dados necessários: ${state.catalogErrors.join(" ")}`
+                state.catalogErrors[0],
+                "Não foi possível carregar os dados necessários. Tente novamente."
             );
             return true;
         }
@@ -353,7 +382,7 @@
         try {
             const data = await apiRequest("/agendamentos");
             if (!Array.isArray(data)) {
-                throw new Error("Não foi possível carregar os agendamentos.");
+                throw new Error("Resposta inválida ao carregar os agendamentos.");
             }
             state.appointments = data;
             updateDateLabel();
@@ -362,7 +391,11 @@
         } catch (error) {
             state.appointments = [];
             agenda.querySelectorAll(".linha-agenda").forEach(row => row.remove());
-            showMessage(agendaMessage, error.message);
+            tratarErro(
+                agendaMessage,
+                error,
+                "Não foi possível carregar os agendamentos. Tente novamente."
+            );
             return false;
         } finally {
             agendaLoading.hidden = true;
@@ -396,6 +429,13 @@
     }
 
     function setupAutocomplete(input, items, options = {}) {
+        const existingController = autocompleteControllers.get(input);
+        if (existingController) {
+            existingController.setItems(items);
+            existingController.setInitial(options.initial);
+            return existingController;
+        }
+
         input.dataset.selectedId = "";
         input.setAttribute("aria-autocomplete", "list");
         input.setAttribute("autocomplete", "off");
@@ -408,6 +448,7 @@
         suggestions.setAttribute("role", "listbox");
         input.parentElement.appendChild(suggestions);
 
+        let autocompleteItems = items;
         let activeIndex = -1;
 
         const close = () => {
@@ -428,7 +469,7 @@
                 return;
             }
 
-            const matches = items
+            const matches = autocompleteItems
                 .filter(item => String(item.nome).toLocaleLowerCase("pt-BR").includes(query))
                 .slice(0, 8);
 
@@ -493,7 +534,24 @@
         }
 
         close();
-        return { close, update };
+        const controller = {
+            close,
+            update,
+            setItems(nextItems) {
+                autocompleteItems = nextItems;
+                close();
+            },
+            setInitial(initial) {
+                input.value = initial?.nome || "";
+                input.dataset.selectedId = initial?.id === undefined
+                    ? ""
+                    : String(initial.id);
+                input.setCustomValidity("");
+                close();
+            }
+        };
+        autocompleteControllers.set(input, controller);
+        return controller;
     }
 
     function createProcedureItem(container, initial = {}, extra = {}) {
@@ -649,6 +707,74 @@
         });
     }
 
+    function normalizedProcedureName(name) {
+        return String(name).trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+    }
+
+    async function resolveProcedureId(input) {
+        const name = input.value.trim().replace(/\s+/g, " ");
+        if (!name || Array.from(name).length > 150) {
+            input.setCustomValidity("Informe um nome de procedimento válido com até 150 caracteres.");
+            input.reportValidity();
+            return null;
+        }
+
+        const selectedId = Number(input.dataset.selectedId);
+        if (Number.isInteger(selectedId) && selectedId > 0) return selectedId;
+
+        const normalizedName = normalizedProcedureName(name);
+        const existing = state.procedures.find(
+            procedure => normalizedProcedureName(procedure.nome) === normalizedName
+        );
+        if (existing) {
+            input.dataset.selectedId = String(existing.id);
+            input.setCustomValidity("");
+            return Number(existing.id);
+        }
+
+        try {
+            const result = await apiRequest("/procedimentos", {
+                method: "POST",
+                body: { nome: name }
+            });
+            const procedure = result?.procedimento;
+            if (!procedure || !Number.isInteger(Number(procedure.id))) {
+                throw new Erro("O servidor não retornou o procedimento cadastrado.");
+            }
+
+            state.procedures.push({
+                id: Number(procedure.id),
+                nome: procedure.nome || name
+            });
+            input.dataset.selectedId = String(procedure.id);
+            input.setCustomValidity("");
+            return Number(procedure.id);
+        } catch (error) {
+            const catalog = await apiRequest("/procedimentos").catch(() => null);
+            if (Array.isArray(catalog)) {
+                state.procedures = catalog;
+                const matchingProcedure = catalog.find(
+                    procedure => normalizedProcedureName(procedure.nome) === normalizedName
+                );
+                if (matchingProcedure) {
+                    input.dataset.selectedId = String(matchingProcedure.id);
+                    input.setCustomValidity("");
+                    return Number(matchingProcedure.id);
+                }
+            }
+            throw error;
+        }
+    }
+
+    async function resolveProcedureIds(container) {
+        const inputs = [...container.querySelectorAll(".procedimento-item-input")];
+        for (const input of inputs) {
+            const id = await resolveProcedureId(input);
+            if (id === null) return false;
+        }
+        return true;
+    }
+
     function validatePeriod(start, end) {
         end.setCustomValidity("");
         if (start.value && end.value && end.value <= start.value) {
@@ -678,7 +804,6 @@
         createAddProcedure.disabled = !state.procedures.length || !state.professionals.length;
         createProcedureItem(createProcedures);
         updateTotals(createProcedures);
-        showCatalogError(createError);
     }
 
     async function openCreateModal() {
@@ -696,6 +821,8 @@
                 !hasUserInput
             ) {
                 resetCreateForm();
+            } else if (!catalogsReady && overlayCreate.classList.contains("abrir")) {
+                showCatalogError(createError);
             }
         }
     }
@@ -744,6 +871,15 @@
 
     function renderAppointmentDetails(appointment) {
         detailsSection.replaceChildren();
+        const reportHeader = makeElement("header", "cabecalho-relatorio");
+        const reportIdentity = makeElement("div", "identificacao-relatorio");
+        reportIdentity.appendChild(makeElement("p", "titulo-relatorio", "Relatório do atendimento"));
+        reportHeader.append(
+            reportIdentity,
+            makeElement("span", `status-relatorio status-${appointment.status}`,
+                statusForDisplay(appointment.status))
+        );
+
         const identification = makeElement("section", "secao-relatorio");
         identification.appendChild(makeElement("h2", "titulo-secao-relatorio", "Identificação do atendimento"));
         const identificationGrid = makeElement("div", "grade-relatorio");
@@ -853,7 +989,7 @@
             appointment.observacoes || "Nenhuma observação registrada."
         ));
 
-        detailsSection.append(identification, procedures, summary, history, observations);
+        detailsSection.append(reportHeader, identification, procedures, summary, history, observations);
     }
 
     function showDetailsActions(appointment) {
@@ -949,12 +1085,9 @@
             });
         }
         showMessage(detailsMessage, "");
-        const canEdit = state.currentDetail &&
-            ["nao_iniciado", "em_andamento"].includes(state.currentDetail.status);
         editTitle.textContent = editing ? "Editar agendamento" : "Detalhes do atendimento";
         editButton.hidden = true;
         saveEditButton.hidden = !editing;
-        cancelEditButton.hidden = !editing || !canEdit;
         closeDetailsButton.hidden = editing;
         deleteButton.hidden = editing;
         cancelAppointmentButton.hidden = editing;
@@ -979,35 +1112,33 @@
             setOverlayOpen(overlayDetails, true);
             return true;
         } catch (error) {
-            showMessage(
+            tratarErro(
                 agendaMessage,
+                error,
+                "Não foi possível carregar os detalhes do agendamento.",
                 preserveAgendaMessage
-                    ? `A operação foi concluída, mas não foi possível atualizar os detalhes: ${error.message}`
-                    : error.message,
+                    ? "A operação foi concluída, mas não foi possível atualizar os detalhes: "
+                    : "",
                 preserveAgendaMessage ? "warning" : "error"
             );
             return false;
         }
     }
 
-    async function refreshAfterOperation(successMessage, appointmentId = null) {
+    async function refreshAfterOperation(appointmentId = null) {
         const agendaUpdated = await carregarAgendamentos();
         if (!agendaUpdated) {
             state.currentDetail = null;
             setOverlayOpen(overlayDetails, false);
             showMessage(
                 agendaMessage,
-                `${successMessage} Não foi possível atualizar a Agenda. Recarregue a página para consultar o estado atual.`,
+                "Não foi possível atualizar a Agenda. Recarregue a página para consultar o estado atual.",
                 "warning"
             );
             return false;
         }
 
-        if (successMessage) {
-            showMessage(agendaMessage, successMessage, "success");
-        } else {
-            showMessage(agendaMessage, "");
-        }
+        showMessage(agendaMessage, "");
         if (appointmentId !== null) {
             try {
                 const appointment = await apiRequest(
@@ -1024,9 +1155,11 @@
                 state.currentDetail = null;
                 detailsSection.replaceChildren();
                 setOverlayOpen(overlayDetails, false);
-                showMessage(
+                tratarErro(
                     agendaMessage,
-                    `A operação foi concluída, mas não foi possível atualizar os detalhes: ${error.message}`,
+                    error,
+                    "A operação foi concluída, mas não foi possível atualizar os detalhes.",
+                    "A operação foi concluída, mas não foi possível atualizar os detalhes: ",
                     "warning"
                 );
             }
@@ -1045,15 +1178,17 @@
 
         button.disabled = true;
         try {
-            const result = await apiRequest(
+            await apiRequest(
                 `/agendamentos/${encodeURIComponent(appointmentId)}/${action}`,
                 { method: "POST" }
             );
-            await refreshAfterOperation(
-                isStarting ? "" : (result?.mensagem || "Atendimento concluído.")
-            );
+            await refreshAfterOperation();
         } catch (error) {
-            showMessage(agendaMessage, error.message);
+            tratarErro(
+                agendaMessage,
+                error,
+                "Não foi possível alterar o status do agendamento."
+            );
             button.disabled = false;
         }
     }
@@ -1109,16 +1244,17 @@
         button.disabled = true;
 
         try {
-            const result = await apiRequest(
+            await apiRequest(
                 `/devolucoes/${encodeURIComponent(refund.id_devolucao)}/realizar`,
                 { method: "PATCH" }
             );
-            await refreshAfterOperation(
-                result?.mensagem || "Devolução registrada como realizada.",
-                state.currentDetail.id
-            );
+            await refreshAfterOperation(state.currentDetail.id);
         } catch (error) {
-            showMessage(detailsMessage, error.message);
+            tratarErro(
+                detailsMessage,
+                error,
+                "Não foi possível registrar a devolução."
+            );
             button.disabled = false;
         }
     }
@@ -1129,15 +1265,19 @@
         deleteButton.disabled = true;
 
         try {
-            const result = await apiRequest(
+            await apiRequest(
                 `/agendamentos/${encodeURIComponent(appointment.id)}`,
                 { method: "DELETE" }
             );
             setOverlayOpen(overlayDetails, false);
             state.currentDetail = null;
-            await refreshAfterOperation(result?.mensagem || "Agendamento excluído.");
+            await refreshAfterOperation();
         } catch (error) {
-            showMessage(detailsMessage, error.message);
+            tratarErro(
+                detailsMessage,
+                error,
+                "Não foi possível excluir o agendamento."
+            );
             deleteButton.disabled = false;
         }
     }
@@ -1148,21 +1288,22 @@
         cancelAppointmentButton.disabled = true;
 
         try {
-            const result = await apiRequest(
+            await apiRequest(
                 `/agendamentos/${encodeURIComponent(appointment.id)}/cancelar`,
                 { method: "POST" }
             );
-            await refreshAfterOperation(
-                result?.mensagem || "Agendamento cancelado.",
-                appointment.id
-            );
+            await refreshAfterOperation(appointment.id);
         } catch (error) {
-            showMessage(detailsMessage, error.message);
+            tratarErro(
+                detailsMessage,
+                error,
+                "Não foi possível cancelar o agendamento."
+            );
             cancelAppointmentButton.disabled = false;
         }
     }
 
-    function appointmentBody(isEdit = false) {
+    async function appointmentBody(isEdit = false) {
         const clientInput = isEdit ? editClient : createClient;
         const procedureContainer = isEdit ? editProcedures : createProcedures;
         const dateInput = isEdit ? editDate : createDate;
@@ -1170,6 +1311,28 @@
         const endInput = isEdit ? editEndTime : createEndTime;
         const signalEnabled = isEdit ? editSignalEnabled : createSignalEnabled;
         const signalPercent = isEdit ? editSignalPercent : createSignalPercent;
+
+        const procedureItems = [...procedureContainer.querySelectorAll(".item-procedimento")];
+        const hasInvalidProcedureData = procedureItems.some(item => {
+            const professionalValue = Number(
+                item.querySelector(".profissional-item-select").value
+            );
+            const value = moneyToCents(
+                item.querySelector(".valor-item-procedimento").value
+            );
+            return !Number.isInteger(professionalValue) ||
+                professionalValue <= 0 ||
+                value === null;
+        });
+        if (!procedureItems.length || hasInvalidProcedureData) {
+            showMessage(
+                isEdit ? detailsMessage : createError,
+                "Informe ao menos um procedimento, seu profissional e valor."
+            );
+            return null;
+        }
+
+        if (!await resolveProcedureIds(procedureContainer)) return null;
         const procedures = currentProcedureValues(procedureContainer);
 
         if (!validatePeriod(startInput, endInput)) return null;
@@ -1228,27 +1391,23 @@
         showMessage(createError, "");
 
         if (!createForm.reportValidity()) return;
-        if (!state.catalogsReady) {
-            showCatalogError(createError);
-            return;
-        }
-
-        const body = appointmentBody();
-        if (!body) return;
-
         const submitButton = createForm.querySelector('button[type="submit"]');
         submitButton.disabled = true;
         try {
-            const result = await apiRequest("/agendamentos", {
+            const body = await appointmentBody();
+            if (!body) return;
+            await apiRequest("/agendamentos", {
                 method: "POST",
                 body
             });
             closeCreateModal();
-            await refreshAfterOperation(
-                result?.mensagem || "Agendamento cadastrado com sucesso."
-            );
+            await refreshAfterOperation();
         } catch (error) {
-            showMessage(createError, error.message);
+            tratarErro(
+                createError,
+                error,
+                "Não foi possível cadastrar o agendamento."
+            );
         } finally {
             submitButton.disabled = false;
         }
@@ -1260,22 +1419,24 @@
         if (!state.currentDetail || !state.editing) return;
         if (!detailsForm.reportValidity()) return;
 
-        const body = appointmentBody(true);
-        if (!body) return;
-
         saveEditButton.disabled = true;
         try {
-            const result = await apiRequest(
+            const body = await appointmentBody(true);
+            if (!body) return;
+            await apiRequest(
                 `/agendamentos/${encodeURIComponent(state.currentDetail.id)}`,
                 { method: "PUT", body }
             );
             const appointmentId = state.currentDetail.id;
-            await refreshAfterOperation(
-                result?.mensagem || "Agendamento atualizado com sucesso.",
-                appointmentId
-            );
+            setOverlayOpen(overlayDetails, false);
+            state.editing = false;
+            await refreshAfterOperation(appointmentId);
         } catch (error) {
-            showMessage(detailsMessage, error.message);
+            tratarErro(
+                detailsMessage,
+                error,
+                "Não foi possível salvar as alterações do agendamento."
+            );
         } finally {
             saveEditButton.disabled = false;
         }
@@ -1297,7 +1458,7 @@
         const submitButton = document.getElementById("confirmarPagamento");
         submitButton.disabled = true;
         try {
-            const result = await apiRequest(
+            await apiRequest(
                 `/agendamentos/${encodeURIComponent(appointmentId)}/recebimentos`,
                 {
                     method: "POST",
@@ -1309,13 +1470,16 @@
                 }
             );
             closePaymentModal();
-            const successMessage = result?.mensagem || "Recebimento registrado com sucesso.";
-            const refreshed = await refreshAfterOperation(successMessage);
+            const refreshed = await refreshAfterOperation();
             if (refreshed && await openDetails(appointmentId, true)) {
-                showMessage(agendaMessage, successMessage, "success");
+                showMessage(agendaMessage, "");
             }
         } catch (error) {
-            showMessage(paymentError, error.message);
+            tratarErro(
+                paymentError,
+                error,
+                "Não foi possível registrar o recebimento."
+            );
         } finally {
             submitButton.disabled = false;
         }
@@ -1338,13 +1502,6 @@
     editButton.addEventListener("click", () => {
         if (!state.currentDetail) return;
         setEditingMode(true);
-    });
-    cancelEditButton.addEventListener("click", () => {
-        if (state.currentDetail) {
-            fillEditForm(state.currentDetail);
-            setEditingMode(false);
-            showDetailsActions(state.currentDetail);
-        }
     });
     deleteButton.addEventListener("click", deleteAppointment);
     cancelAppointmentButton.addEventListener("click", cancelAppointment);
