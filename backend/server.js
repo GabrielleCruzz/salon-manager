@@ -31,7 +31,7 @@ app.get('/', (req, res) => {
 
 async function testarConexao() {
     try {
-        const [resultado] = await conexao.query('SELECT 1'); // query retorna um array com 2 elementos (resultadoDaConsulta e informacoesDaConsulta) e o [] pega o primeiro elemento
+        await conexao.query('SELECT 1');
         console.log('Conexão com MySQL estabelecida!');
         return true;
     } catch (erro) {

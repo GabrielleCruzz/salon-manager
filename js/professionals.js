@@ -206,7 +206,6 @@ import { mostrarData, formatarTelefone } from "./utils.js";
             }
 
             profissional = await resposta.json();
-            console.log("Profissional recebida da API:", profissional);
 
         } catch (erro) {
             console.error("Erro ao carregar detalhes do profissional:", erro);

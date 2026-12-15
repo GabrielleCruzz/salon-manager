@@ -855,25 +855,6 @@
         container.appendChild(item);
     }
 
-    function appendDetailList(container, label, rows, className = "") {
-        const item = makeElement(
-            "div",
-            `item-relatorio item-relatorio-servico${className ? ` ${className}` : ""}`
-        );
-        item.appendChild(makeElement("span", "rotulo-relatorio", label));
-        const list = makeElement("ul", "lista-servicos-relatorio");
-
-        if (rows.length) {
-            rows.forEach(row => list.appendChild(makeElement("li", "", row)));
-        } else {
-            list.appendChild(makeElement("li", "", "Nenhum registro."));
-        }
-
-        item.appendChild(list);
-        container.appendChild(item);
-        return item;
-    }
-
     function signalReceivedCents(appointment) {
         return appointment.recebimentos
             .filter(receipt => receipt.tipo === "sinal")

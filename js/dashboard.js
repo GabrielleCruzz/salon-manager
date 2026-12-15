@@ -180,15 +180,6 @@
     const dataAgendamento = document.getElementById("data-agendamento");
     let idCampoProcedimento = 0;
 
-    function dataLocalAtual() {
-        const agora = new Date();
-        return [
-            agora.getFullYear(),
-            String(agora.getMonth() + 1).padStart(2, "0"),
-            String(agora.getDate()).padStart(2, "0")
-        ].join("-");
-    }
-
     dataAgendamento.min = dataLocalAtual();
     dataAgendamento.addEventListener("input", () => dataAgendamento.setCustomValidity(""));
 
