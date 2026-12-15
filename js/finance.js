@@ -2,15 +2,16 @@
     const meses = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
     const anoAtual = String(new Date().getFullYear());
     const seletoresAno = [
-        document.getElementById("ano-faturamento"),
-        document.getElementById("ano-atendimentos")
+        document.getElementById("ano-analise-financeira")
     ];
 
     seletoresAno.forEach(seletor => {
-        const opcao = document.createElement("option");
-        opcao.value = anoAtual;
-        opcao.textContent = anoAtual;
-        seletor.appendChild(opcao);
+        for (let ano = Number(anoAtual); ano >= Number(anoAtual) - 4; ano -= 1) {
+            const opcao = document.createElement("option");
+            opcao.value = String(ano);
+            opcao.textContent = String(ano);
+            seletor.appendChild(opcao);
+        }
     });
 
     const opcoesComuns = {
@@ -39,19 +40,39 @@
         }
     };
 
-    new Chart(document.getElementById("graficoFinanceiro"), {
-        type: "bar",
+    new Chart(document.getElementById("graficoAtendimentos"), {
+        type: "line",
         data: {
             labels: meses,
             datasets: [{
-                label: "Faturamento",
+                label: "Atendimentos",
                 data: Array(12).fill(0),
-                backgroundColor: "#c8a9eb",
-                hoverBackgroundColor: "#7A4FC4",
-                borderRadius: 6,
-                maxBarThickness: 26,
-                categoryPercentage: 0.72,
-                barPercentage: 0.82
+                borderColor: "#9b6bd3",
+                backgroundColor: "rgba(205, 151, 241, 0.16)",
+                tension: 0.32,
+                fill: true,
+                pointRadius: 3,
+                pointHoverRadius: 6,
+                pointBackgroundColor: "#9b6bd3"
+            }]
+        },
+        options: opcoesComuns
+    });
+
+    new Chart(document.getElementById("graficoRecebimentos"), {
+        type: "line",
+        data: {
+            labels: meses,
+            datasets: [{
+                label: "Recebimentos efetivos",
+                data: Array(12).fill(0),
+                borderColor: "#388b63",
+                backgroundColor: "rgba(56, 139, 99, 0.12)",
+                tension: 0.32,
+                fill: true,
+                pointRadius: 3,
+                pointHoverRadius: 6,
+                pointBackgroundColor: "#388b63"
             }]
         },
         options: {
@@ -81,30 +102,50 @@
         }
     });
 
-    new Chart(document.getElementById("graficoAtendimentos"), {
-        type: "line",
+    const graficoPagamentos = document.getElementById("graficoPagamentos");
+    const estadoGraficoPagamentos = document.getElementById("estado-grafico-pagamentos");
+    graficoPagamentos.hidden = true;
+
+    new Chart(graficoPagamentos, {
+        type: "doughnut",
         data: {
-            labels: meses,
+            labels: ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito"],
             datasets: [{
-                label: "Atendimentos",
-                data: Array(12).fill(0),
-                borderColor: "#9b6bd3",
-                backgroundColor: "rgba(205, 151, 241, 0.16)",
-                tension: 0.32,
-                fill: true,
-                pointRadius: 3,
-                pointHoverRadius: 6,
-                pointBackgroundColor: "#9b6bd3"
+                data: [0, 0, 0, 0],
+                backgroundColor: ["#7a4fc4", "#56a879", "#d5a34d", "#7f9eb7"],
+                borderColor: "#ffffff",
+                borderWidth: 3,
+                hoverOffset: 4
             }]
         },
-        options: opcoesComuns
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: "68%",
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    displayColors: false,
+                    callbacks: {
+                        label: contexto => contexto.raw.toLocaleString("pt-BR", {
+                            style: "currency",
+                            currency: "BRL"
+                        })
+                    }
+                }
+            }
+        }
     });
+
+    estadoGraficoPagamentos.hidden = false;
 
     const tipoPeriodo = document.getElementById("tipo-periodo");
     const seletorDia = document.getElementById("periodo-dia");
     const seletorSemana = document.getElementById("periodo-semana");
     const seletorMes = document.getElementById("periodo-mes");
     const seletorQuinzena = document.getElementById("parte-quinzena");
+    const inicioPersonalizado = document.getElementById("periodo-inicio-personalizado");
+    const fimPersonalizado = document.getElementById("periodo-fim-personalizado");
 
     function atualizarCamposPeriodo() {
         const tipo = tipoPeriodo.value;
@@ -117,8 +158,140 @@
         seletorMes.hidden = !usarMes;
         document.getElementById("campo-parte-quinzena").hidden = tipo !== "quinzena";
         seletorQuinzena.hidden = tipo !== "quinzena";
+        const usarPersonalizado = tipo === "personalizado";
+        document.getElementById("campo-inicio-personalizado").hidden = !usarPersonalizado;
+        inicioPersonalizado.hidden = !usarPersonalizado;
+        document.getElementById("campo-fim-personalizado").hidden = !usarPersonalizado;
+        fimPersonalizado.hidden = !usarPersonalizado;
+    }
+
+    function validarPeriodoPersonalizado() {
+        fimPersonalizado.setCustomValidity(
+            inicioPersonalizado.value &&
+            fimPersonalizado.value &&
+            fimPersonalizado.value < inicioPersonalizado.value
+                ? "A data final deve ser igual ou posterior à data inicial."
+                : ""
+        );
     }
 
     tipoPeriodo.addEventListener("change", atualizarCamposPeriodo);
+    inicioPersonalizado.addEventListener("change", validarPeriodoPersonalizado);
+    fimPersonalizado.addEventListener("change", validarPeriodoPersonalizado);
     atualizarCamposPeriodo();
+
+    const formularioHistorico = document.getElementById("filtros-historico-financeiro");
+    const tipoMovimentacao = document.getElementById("tipo-movimentacao");
+    const formaPagamento = document.getElementById("forma-pagamento-financeiro");
+    const dataInicial = document.getElementById("data-inicial-financeiro");
+    const dataFinal = document.getElementById("data-final-financeiro");
+    const buscaHistoricoCliente = document.getElementById("busca-historico-cliente");
+    const limparFiltros = document.getElementById("limpar-filtros-financeiro");
+    const filtrosSaldos = document.getElementById("filtros-saldos-pendentes");
+    const limparFiltrosSaldos = document.getElementById("limpar-filtros-saldos");
+
+    function configurarToggleFiltros(buttonId, formId) {
+        const button = document.getElementById(buttonId);
+        const form = document.getElementById(formId);
+
+        function fecharFiltros() {
+            button.setAttribute("aria-expanded", "false");
+            button.setAttribute(
+                "aria-label",
+                `Mostrar ${buttonId === "btn-filtros-saldos"
+                    ? "filtros de saldos pendentes"
+                    : "filtros do histórico financeiro"}`
+            );
+            form.hidden = true;
+        }
+
+        button.addEventListener("click", () => {
+            const isOpen = button.getAttribute("aria-expanded") === "true";
+            if (isOpen) {
+                fecharFiltros();
+                return;
+            }
+
+            button.setAttribute("aria-expanded", "true");
+            button.setAttribute(
+                "aria-label",
+                `Ocultar ${buttonId === "btn-filtros-saldos"
+                    ? "filtros de saldos pendentes"
+                    : "filtros do histórico financeiro"}`
+            );
+            form.hidden = false;
+        });
+
+        document.addEventListener("click", event => {
+            if (
+                !form.hidden &&
+                !button.contains(event.target) &&
+                !form.contains(event.target)
+            ) {
+                fecharFiltros();
+            }
+        });
+
+        document.addEventListener("keydown", event => {
+            if (event.key === "Escape" && !form.hidden) {
+                fecharFiltros();
+                button.focus();
+            }
+        });
+    }
+
+    configurarToggleFiltros("btn-filtros-saldos", "filtros-saldos-pendentes");
+    configurarToggleFiltros("btn-filtros-historico", "filtros-historico-financeiro");
+
+    limparFiltrosSaldos.addEventListener("click", () => {
+        filtrosSaldos.reset();
+    });
+
+    function atualizarFiltroFormaPagamento() {
+        const usarFormaPagamento = tipoMovimentacao.value === "" ||
+            tipoMovimentacao.value === "recebimento" ||
+            tipoMovimentacao.value === "sinal";
+        formaPagamento.disabled = !usarFormaPagamento;
+        if (!usarFormaPagamento) formaPagamento.value = "";
+    }
+
+    function validarPeriodoHistorico() {
+        dataFinal.setCustomValidity(
+            dataInicial.value && dataFinal.value && dataFinal.value < dataInicial.value
+                ? "A data final deve ser igual ou posterior à data inicial."
+                : ""
+        );
+    }
+
+    tipoMovimentacao.addEventListener("change", atualizarFiltroFormaPagamento);
+    dataInicial.addEventListener("change", validarPeriodoHistorico);
+    dataFinal.addEventListener("change", validarPeriodoHistorico);
+    formularioHistorico.addEventListener("submit", event => {
+        event.preventDefault();
+        validarPeriodoHistorico();
+        formularioHistorico.reportValidity();
+    });
+    limparFiltros.addEventListener("click", () => {
+        formularioHistorico.reset();
+        dataFinal.setCustomValidity("");
+        atualizarFiltroFormaPagamento();
+    });
+
+    document.querySelectorAll("[data-payment-filter]").forEach(button => {
+        button.addEventListener("click", () => {
+            document.querySelectorAll("[data-payment-filter]").forEach(item => {
+                item.classList.toggle("ativo", item === button);
+            });
+            tipoMovimentacao.value = "recebimento";
+            formaPagamento.value = button.dataset.paymentFilter;
+            atualizarFiltroFormaPagamento();
+            document.getElementById("historico-financeiro").scrollIntoView({
+                behavior: "smooth",
+                block: "start"
+            });
+            buscaHistoricoCliente.focus({ preventScroll: true });
+        });
+    });
+
+    atualizarFiltroFormaPagamento();
 })();

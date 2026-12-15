@@ -22,82 +22,246 @@
             </div>
         </header>
 
-        <section class="cards-f" aria-label="Resumo financeiro rápido">
-            <div class="card-f">
-                <div class="dec-f"></div>
-                <i class="ti ti-trending-up"></i>
-                <p>FATURAMENTO DO MÊS</p>
-                <p class="valor">—</p>
-            </div>
-
-            <div class="card-f">
-                <div class="dec-f"></div>
-                <i class="ti ti-trending-up"></i>
-                <p>FATURAMENTO DA QUINZENA</p>
-                <p class="valor">—</p>
-            </div>
-
-            <div class="card-f">
-                <div class="dec-f"></div>
-                <i class="ti ti-trending-up"></i>
-                <p>FATURAMENTO DA SEMANA</p>
-                <p class="valor">—</p>
-            </div>
-
-            <div class="card-f">
-                <div class="dec-f"></div>
-                <i class="ti ti-trending-up"></i>
-                <p>FATURAMENTO DO DIA</p>
-                <p class="valor">—</p>
+        <section class="visao-geral-financeira">
+            <div class="cards-f">
+                <a class="card-f card-f-link" href="#historico-financeiro">
+                    <span class="dec-f"></span>
+                    <i class="ti ti-wallet" aria-hidden="true"></i>
+                    <span>Total recebido acumulado</span>
+                    <strong class="valor">—</strong>
+                    <small>Todos os recebimentos registrados</small>
+                </a>
+                <a class="card-f card-f-link card-f-atencao" href="#saldos-pendentes">
+                    <span class="dec-f"></span>
+                    <i class="ti ti-clock-hour-4" aria-hidden="true"></i>
+                    <span>Saldo pendente</span>
+                    <strong class="valor">—</strong>
+                    <small>Valores ainda em aberto</small>
+                </a>
+                <a class="card-f card-f-link card-f-devolucao" href="#devolucoes-pendentes">
+                    <span class="dec-f"></span>
+                    <i class="ti ti-rotate-2" aria-hidden="true"></i>
+                    <span>Devoluções pendentes</span>
+                    <strong class="valor">—</strong>
+                    <small>Valores aguardando devolução</small>
+                </a>
             </div>
         </section>
 
-        <section class="cards-f-2" aria-label="Gráficos financeiros anuais">
-            <article class="grafico-card">
-                <div class="grafico-header">
-                    <div>
-                        <h3>Faturamento mensal</h3>
-                        <p>Valores por mês ao longo do ano</p>
-                    </div>
-                    <label class="seletor-ano" for="ano-faturamento">
-                        <span>Ano</span>
-                        <select id="ano-faturamento" aria-label="Ano do gráfico de faturamento"></select>
-                    </label>
-                </div>
-                <div class="grafico-area">
-                    <canvas id="graficoFinanceiro" aria-label="Gráfico de faturamento mensal"></canvas>
-                </div>
-            </article>
-            <article class="grafico-card">
-                <div class="grafico-header">
-                    <div>
-                        <h3>Total de atendimentos</h3>
-                        <p>Atendimentos concluídos por mês</p>
-                    </div>
-                    <label class="seletor-ano" for="ano-atendimentos">
-                        <span>Ano</span>
-                        <select id="ano-atendimentos" aria-label="Ano do gráfico de atendimentos"></select>
-                    </label>
-                </div>
-                <div class="grafico-area">
-                    <canvas id="graficoAtendimentos" aria-label="Gráfico de atendimentos mensais"></canvas>
-                </div>
-            </article>
-        </section>
-
-        <section class="resumo-periodo" aria-label="Resumo financeiro geral">
-            <div class="filtros-periodo">
+        <section class="secao-financeira" id="saldos-pendentes" aria-labelledby="titulo-saldos-pendentes">
+            <div class="cabecalho-secao-financeira">
                 <div>
-                    <h2>Resumo financeiro por período</h2>
-                    <p>Consulte o faturamento e os atendimentos do salão.</p>
+                    <h2 id="titulo-saldos-pendentes">Saldos pendentes de clientes</h2>
+                    <p>Identifique quem possui valores em aberto e o agendamento relacionado.</p>
                 </div>
-                <div class="controles-periodo">
+                <div class="acoes-cabecalho-financeiro">
+                    <div class="container-popover-filtros">
+                        <button class="btn-toggle-filtros" id="btn-filtros-saldos" type="button"
+                            aria-expanded="false" aria-controls="filtros-saldos-pendentes"
+                            aria-label="Mostrar filtros de saldos pendentes">
+                            <i class="ti ti-filter" aria-hidden="true"></i>
+                        </button>
+                        <form class="filtros-lista popover-filtros" id="filtros-saldos-pendentes" hidden>
+                            <div class="campo-filtro campo-filtro-busca">
+                                <label for="busca-saldos">Buscar cliente</label>
+                                <input id="busca-saldos" type="search" placeholder="Nome da cliente">
+                            </div>
+                            <div class="campo-filtro">
+                                <label for="periodo-saldos">Período do agendamento</label>
+                                <select id="periodo-saldos">
+                                    <option value="">Todos</option>
+                                    <option value="hoje">Hoje</option>
+                                    <option value="semana">Esta semana</option>
+                                    <option value="mes">Este mês</option>
+                                </select>
+                            </div>
+                            <div class="campo-filtro">
+                                <label for="situacao-saldos">Situação</label>
+                                <select id="situacao-saldos">
+                                    <option value="">Todas</option>
+                                    <option value="pendente">Pendente</option>
+                                    <option value="parcial">Parcial</option>
+                                </select>
+                            </div>
+                            <button class="btn-limpar-filtros" id="limpar-filtros-saldos" type="button">
+                                Limpar filtros
+                            </button>
+                        </form>
+                    </div>
+                    <div class="resumo-secao">
+                        <span>Total pendente</span>
+                        <strong>—</strong>
+                    </div>
+                </div>
+            </div>
+            <div class="lista-detalhada" id="lista-saldos-pendentes">
+                <p class="estado-lista">Nenhuma pendência financeira para exibir.</p>
+            </div>
+            <template id="modelo-pendencia-cliente">
+                <article class="item-detalhado item-pendencia">
+                    <div class="item-detalhado-cabecalho">
+                        <div>
+                            <h3 class="nome-cliente-financeiro"></h3>
+                            <p class="referencia-agendamento"></p>
+                        </div>
+                        <span class="situacao-financeira"></span>
+                    </div>
+                    <p class="descricao-servicos"></p>
+                    <dl class="dados-financeiros">
+                        <div>
+                            <dt>Agendamento</dt>
+                            <dd class="data-agendamento"></dd>
+                        </div>
+                        <div>
+                            <dt>Último recebimento</dt>
+                            <dd class="ultimo-recebimento"></dd>
+                        </div>
+                        <div>
+                            <dt>Valor total</dt>
+                            <dd class="valor-total-agendamento"></dd>
+                        </div>
+                        <div>
+                            <dt>Já recebido</dt>
+                            <dd class="valor-ja-recebido"></dd>
+                        </div>
+                        <div>
+                            <dt>Saldo pendente</dt>
+                            <dd class="saldo-pendente"></dd>
+                        </div>
+                    </dl>
+                </article>
+            </template>
+        </section>
+
+        <section class="secao-financeira" id="devolucoes-pendentes" aria-labelledby="titulo-devolucoes">
+            <div class="cabecalho-secao-financeira">
+                <div>
+                    <h2 id="titulo-devolucoes">Devoluções</h2>
+                    <p>Acompanhe valores aguardando devolução e devoluções já realizadas.</p>
+                </div>
+                <div class="resumo-secao resumo-secao-devolucao">
+                    <span>Total aguardando devolução</span>
+                    <strong>—</strong>
+                </div>
+            </div>
+            <div class="grade-devolucoes">
+                <div class="grupo-devolucoes">
+                    <h3>Devoluções pendentes</h3>
+                    <p class="descricao-grupo">Aguardam devolução efetiva.</p>
+                    <div class="lista-detalhada" id="lista-devolucoes-pendentes">
+                        <p class="estado-lista">Nenhuma devolução pendente.</p>
+                    </div>
+                    <template id="modelo-devolucao-pendente">
+                        <article class="item-detalhado item-devolucao-pendente">
+                            <div class="item-detalhado-cabecalho">
+                                <div>
+                                    <h3 class="nome-cliente-financeiro"></h3>
+                                    <p class="referencia-agendamento"></p>
+                                </div>
+                                <span class="situacao-financeira situacao-pendente">Pendente</span>
+                            </div>
+                            <dl class="dados-financeiros">
+                                <div>
+                                    <dt>Valor a devolver</dt>
+                                    <dd class="valor-devolucao"></dd>
+                                </div>
+                                <div>
+                                    <dt>Pendência criada em</dt>
+                                    <dd class="data-pendencia"></dd>
+                                </div>
+                                <div>
+                                    <dt>Tempo aguardando</dt>
+                                    <dd class="tempo-espera"></dd>
+                                </div>
+                            </dl>
+                        </article>
+                    </template>
+                </div>
+                <div class="grupo-devolucoes">
+                    <h3>Devoluções realizadas</h3>
+                    <p class="descricao-grupo">Valores já devolvidos.</p>
+                    <div class="lista-detalhada" id="lista-devolucoes-realizadas">
+                        <p class="estado-lista">Nenhuma devolução realizada.</p>
+                    </div>
+                    <template id="modelo-devolucao-realizada">
+                        <article class="item-detalhado item-devolucao-realizada">
+                            <div class="item-detalhado-cabecalho">
+                                <div>
+                                    <h3 class="nome-cliente-financeiro"></h3>
+                                    <p class="referencia-agendamento"></p>
+                                </div>
+                                <span class="situacao-financeira situacao-realizada">Realizada</span>
+                            </div>
+                            <dl class="dados-financeiros">
+                                <div>
+                                    <dt>Valor devolvido</dt>
+                                    <dd class="valor-devolucao"></dd>
+                                </div>
+                                <div>
+                                    <dt>Realizada em</dt>
+                                    <dd class="data-realizacao"></dd>
+                                </div>
+                            </dl>
+                        </article>
+                    </template>
+                </div>
+            </div>
+        </section>
+
+        <section class="secao-financeira" aria-labelledby="titulo-analises-financeiras">
+            <div class="cabecalho-secao-financeira">
+                <div>
+                    <h2 id="titulo-analises-financeiras">Análises financeiras</h2>
+                    <p>Compare serviços, recebimentos, atendimentos e devoluções por período.</p>
+                </div>
+                <label class="seletor-ano" for="ano-analise-financeira">
+                    <span>Ano</span>
+                    <select id="ano-analise-financeira"
+                        aria-label="Ano das análises financeiras"></select>
+                </label>
+            </div>
+            <div class="cards-f-2">
+                <article class="grafico-card">
+                    <div class="grafico-header">
+                        <div>
+                            <h3>Atendimentos concluídos</h3>
+                            <p>Quantidade concluída por mês</p>
+                        </div>
+                    </div>
+                    <div class="grafico-area">
+                        <canvas id="graficoAtendimentos"
+                            aria-label="Gráfico de atendimentos concluídos por mês"></canvas>
+                    </div>
+                </article>
+                <article class="grafico-card">
+                    <div class="grafico-header">
+                        <div>
+                            <h3>Recebimentos efetivos</h3>
+                            <p>Dinheiro recebido por mês</p>
+                        </div>
+                    </div>
+                    <div class="grafico-area">
+                        <canvas id="graficoRecebimentos"
+                            aria-label="Gráfico de recebimentos por mês"></canvas>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <section class="secao-financeira" aria-labelledby="titulo-resumo-periodo">
+            <div class="cabecalho-secao-financeira">
+                <div>
+                    <h2 id="titulo-resumo-periodo">Resumo financeiro por período</h2>
+                    <p>Os totais abaixo usam datas específicas de cada movimentação.</p>
+                </div>
+                <div class="controles-periodo controles-periodo-ampliados">
                     <label for="tipo-periodo">Visualizar por</label>
                     <select id="tipo-periodo">
                         <option value="dia">Dia</option>
                         <option value="semana">Semana</option>
                         <option value="mes" selected>Mês</option>
                         <option value="quinzena">Quinzena</option>
+                        <option value="personalizado">Período personalizado</option>
                     </select>
                     <label class="periodo-campo" id="campo-dia" for="periodo-dia" hidden>Data</label>
                     <input class="periodo-campo" id="periodo-dia" type="date" hidden>
@@ -110,24 +274,189 @@
                         <option value="primeira">1ª quinzena</option>
                         <option value="segunda">2ª quinzena</option>
                     </select>
+                    <label class="periodo-campo" id="campo-inicio-personalizado"
+                        for="periodo-inicio-personalizado" hidden>Início</label>
+                    <input class="periodo-campo" id="periodo-inicio-personalizado" type="date" hidden>
+                    <label class="periodo-campo" id="campo-fim-personalizado"
+                        for="periodo-fim-personalizado" hidden>Fim</label>
+                    <input class="periodo-campo" id="periodo-fim-personalizado" type="date" hidden>
                 </div>
             </div>
-
             <div class="indicadores-periodo">
                 <article class="indicador-periodo">
                     <i class="ti ti-cash" aria-hidden="true"></i>
                     <div>
-                        <p>Faturamento total no período</p>
+                        <p>Serviços realizados no período</p>
+                        <strong>—</strong>
+                    </div>
+                </article>
+                <article class="indicador-periodo">
+                    <i class="ti ti-wallet" aria-hidden="true"></i>
+                    <div>
+                        <p>Recebimentos no período</p>
                         <strong>—</strong>
                     </div>
                 </article>
                 <article class="indicador-periodo">
                     <i class="ti ti-calendar-check" aria-hidden="true"></i>
                     <div>
-                        <p>Atendimentos no período</p>
+                        <p>Atendimentos concluídos</p>
                         <strong>—</strong>
                     </div>
                 </article>
+                <article class="indicador-periodo">
+                    <i class="ti ti-rotate-2" aria-hidden="true"></i>
+                    <div>
+                        <p>Devoluções realizadas</p>
+                        <strong>—</strong>
+                    </div>
+                </article>
+                <article class="indicador-periodo indicador-periodo-pendente">
+                    <i class="ti ti-hourglass-high" aria-hidden="true"></i>
+                    <div>
+                        <p>Devoluções pendentes</p>
+                        <strong>—</strong>
+                    </div>
+                </article>
+                <article class="indicador-periodo">
+                    <i class="ti ti-currency-real" aria-hidden="true"></i>
+                    <div>
+                        <p>Ticket médio</p>
+                        <strong>—</strong>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <section class="secao-financeira" id="formas-pagamento" aria-labelledby="titulo-formas-pagamento">
+            <div class="cabecalho-secao-financeira">
+                <div>
+                    <h2 id="titulo-formas-pagamento">Recebimentos por forma de pagamento</h2>
+                    <p>Selecione uma forma para consultar os recebimentos correspondentes.</p>
+                </div>
+                <div class="total-formas-pagamento">
+                    <span>Total recebido acumulado</span>
+                    <strong id="total-recebido-formas">—</strong>
+                </div>
+            </div>
+            <div class="conteudo-formas-pagamento">
+                <div class="grafico-pagamentos-area">
+                    <canvas id="graficoPagamentos"
+                        aria-label="Gráfico de recebimentos por forma de pagamento"></canvas>
+                    <p class="estado-grafico" id="estado-grafico-pagamentos">Sem dados para exibir.</p>
+                </div>
+                <div class="legenda-pagamentos" aria-label="Formas de pagamento">
+                    <button class="item-legenda-pagamento" type="button" data-payment-filter="pix">
+                        <span class="marcador-pagamento pix"></span>
+                        <span>Pix</span>
+                        <strong>—</strong>
+                    </button>
+                    <button class="item-legenda-pagamento" type="button" data-payment-filter="dinheiro">
+                        <span class="marcador-pagamento dinheiro"></span>
+                        <span>Dinheiro</span>
+                        <strong>—</strong>
+                    </button>
+                    <button class="item-legenda-pagamento" type="button" data-payment-filter="cartao_credito">
+                        <span class="marcador-pagamento cartao-credito"></span>
+                        <span>Cartão de crédito</span>
+                        <strong>—</strong>
+                    </button>
+                    <button class="item-legenda-pagamento" type="button" data-payment-filter="cartao_debito">
+                        <span class="marcador-pagamento cartao-debito"></span>
+                        <span>Cartão de débito</span>
+                        <strong>—</strong>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section class="secao-financeira historico-financeiro-pagina" id="historico-financeiro"
+            aria-labelledby="titulo-historico-financeiro">
+            <div class="cabecalho-secao-financeira">
+                <div>
+                    <h2 id="titulo-historico-financeiro">Histórico de movimentações financeiras</h2>
+                    <p>Pesquise recebimentos, sinais e devoluções por cliente e situação.</p>
+                </div>
+                <div class="acoes-cabecalho-financeiro">
+                    <div class="container-popover-filtros">
+                        <button class="btn-toggle-filtros" id="btn-filtros-historico" type="button"
+                            aria-expanded="false" aria-controls="filtros-historico-financeiro"
+                            aria-label="Mostrar filtros do histórico financeiro">
+                            <i class="ti ti-filter" aria-hidden="true"></i>
+                        </button>
+                        <form class="filtros-historico-financeiro popover-filtros"
+                            id="filtros-historico-financeiro" hidden>
+                            <div class="campo-filtro campo-filtro-busca">
+                                <label for="busca-historico-cliente">Cliente</label>
+                                <input id="busca-historico-cliente" type="search" placeholder="Nome da cliente">
+                            </div>
+                            <div class="campo-filtro">
+                                <label for="data-inicial-financeiro">Data inicial</label>
+                                <input id="data-inicial-financeiro" type="date">
+                            </div>
+                            <div class="campo-filtro">
+                                <label for="data-final-financeiro">Data final</label>
+                                <input id="data-final-financeiro" type="date">
+                            </div>
+                            <div class="campo-filtro">
+                                <label for="tipo-movimentacao">Tipo</label>
+                                <select id="tipo-movimentacao">
+                                    <option value="">Todos</option>
+                                    <option value="recebimento">Recebimento</option>
+                                    <option value="sinal">Sinal</option>
+                                    <option value="devolucao">Devolução</option>
+                                </select>
+                            </div>
+                            <div class="campo-filtro">
+                                <label for="forma-pagamento-financeiro">Forma de pagamento</label>
+                                <select id="forma-pagamento-financeiro">
+                                    <option value="">Todas</option>
+                                    <option value="pix">Pix</option>
+                                    <option value="dinheiro">Dinheiro</option>
+                                    <option value="cartao_credito">Cartão de crédito</option>
+                                    <option value="cartao_debito">Cartão de débito</option>
+                                </select>
+                            </div>
+                            <div class="campo-filtro">
+                                <label for="situacao-movimentacao">Situação</label>
+                                <select id="situacao-movimentacao">
+                                    <option value="">Todas</option>
+                                    <option value="registrado">Registrado</option>
+                                    <option value="pendente">Pendente</option>
+                                    <option value="realizada">Realizada</option>
+                                </select>
+                            </div>
+                            <button class="btn-limpar-filtros" id="limpar-filtros-financeiro" type="button">
+                                Limpar filtros
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tabela-financeira-wrapper" role="region" aria-label="Tabela de movimentações financeiras"
+                tabindex="0">
+                <table class="tabela-financeira">
+                    <thead>
+                        <tr>
+                            <th scope="col">Data e horário</th>
+                            <th scope="col">Cliente</th>
+                            <th scope="col">Tipo</th>
+                            <th scope="col">Descrição</th>
+                            <th scope="col">Agendamento</th>
+                            <th scope="col">Forma de pagamento</th>
+                            <th scope="col" class="valor-coluna">Valor</th>
+                            <th scope="col">Situação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lista-movimentacoes-financeiras">
+                        <tr>
+                            <td colspan="8" class="estado-tabela-financeira">
+                                Nenhuma movimentação financeira para exibir.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </section>
     </main>

@@ -1616,7 +1616,7 @@ header button:hover {
 
 .cards-f {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 2rem;
     margin: var(--page-padding);
     margin-bottom: 2rem;
@@ -1635,15 +1635,49 @@ header button:hover {
     color: var(--color-font3);
 }
 
-.card-f p{
+.card-f > span:not(.dec-f),
+.card-f > p {
     font-size: 0.7rem;
 }
 
-.card-f .valor{
+.card-f .valor {
     color: black;
     font-family: var(--fonte2);
     font-size: 1.5rem;
     margin-top: 1rem;
+}
+
+.card-f strong.valor {
+    display: block;
+}
+
+.card-f small {
+    display: block;
+    margin-top: 0.35rem;
+    color: var(--color-font3);
+    font-size: 0.72rem;
+}
+
+.card-f-link {
+    color: inherit;
+    text-decoration: none;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card-f-link:hover,
+.card-f-link:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(132, 44, 214, 0.1);
+}
+
+.card-f-atencao i {
+    background: #fff4df;
+    color: #9a6812;
+}
+
+.card-f-devolucao i {
+    background: #fbeaea;
+    color: #a34848;
 }
 
 .card-f i{
@@ -1742,6 +1776,26 @@ header button:hover {
     padding-bottom: 2rem;
 }
 
+.visao-geral-financeira {
+    margin-bottom: 0.5rem;
+}
+
+.visao-geral-financeira .cards-f {
+    margin-top: 0;
+}
+
+.visao-geral-financeira .cabecalho-secao-financeira {
+    margin: 0 3rem 1rem;
+}
+
+.visao-geral-financeira{
+    color: #30283b;
+    font-family: var(--fonte2);
+    font-size: 1.35rem;
+    font-weight: 500;
+    margin-top: 2rem;
+}
+
 .valor-coluna {
     text-align: right !important;
     font-variant-numeric: tabular-nums;
@@ -1804,8 +1858,17 @@ header button:hover {
 
 .indicadores-periodo {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1.5rem;
+}
+
+.indicadores-periodo .indicador-periodo {
+    min-height: 8.25rem;
+}
+
+.indicador-periodo-pendente {
+    border-color: #ead9bd;
+    background: #fffbf5;
 }
 
 .indicador-periodo {
@@ -1838,6 +1901,21 @@ header button:hover {
     color: #388b63;
 }
 
+.indicador-periodo:nth-child(2) > i {
+    background: #edf8f1;
+    color: #388b63;
+}
+
+.indicador-periodo:nth-child(4) > i {
+    background: #fff4df;
+    color: #9a6812;
+}
+
+.indicador-periodo:nth-child(5) > i {
+    background: #fbeaea;
+    color: #a34848;
+}
+
 .indicador-periodo p {
     color: var(--color-font3);
     font-size: 0.82rem;
@@ -1859,6 +1937,390 @@ header button:hover {
     font-size: 0.75rem;
 }
 
+.secao-financeira {
+    margin: 0 3rem 2rem;
+    padding: 1.5rem;
+    border: var(--borda-card);
+    border-radius: 16px;
+    background: white;
+    box-shadow: var(--sombra-card);
+}
+
+.secao-financeira .cards-f-2 {
+    margin: 0;
+    padding: 0;
+}
+
+.cabecalho-secao-financeira {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1.5rem;
+    margin-bottom: 1.25rem;
+}
+
+.cabecalho-titulo-acoes {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.acoes-cabecalho-financeiro {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3rem;
+}
+
+.container-popover-filtros {
+    position: relative;
+}
+
+.btn-toggle-filtros {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex: 0 0 2.5rem;
+    border: 1px solid var(--linha2);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--gr2);
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+
+.btn-toggle-filtros:hover,
+.btn-toggle-filtros:focus-visible,
+.btn-toggle-filtros[aria-expanded="true"] {
+    background: #f1eafa;
+    border-color: #b89ad9;
+    outline: none;
+}
+
+.cabecalho-secao-financeira h2 {
+    color: #30283b;
+    font-family: var(--fonte2);
+    font-size: 1.35rem;
+    font-weight: 500;
+}
+
+.cabecalho-secao-financeira p {
+    margin-top: 0.3rem;
+    color: var(--color-font3);
+    font-size: 0.82rem;
+}
+
+.resumo-secao {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.2rem;
+    color: var(--color-font3);
+    font-size: 0.78rem;
+    text-align: right;
+}
+
+.resumo-secao strong {
+    color: #30283b;
+    font-family: var(--fonte2);
+    font-size: 1.45rem;
+}
+
+.resumo-secao-devolucao strong {
+    color: #a34848;
+}
+
+.filtros-lista {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+    padding: 1rem;
+    border-radius: 12px;
+    background: #faf8fc;
+}
+
+.popover-filtros {
+    position: absolute;
+    z-index: 40;
+    top: calc(100% + 0.65rem);
+    right: 0;
+    width: min(34rem, calc(100vw - 2rem));
+    margin: 0;
+    border: 1px solid #e5e0ea;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 16px 36px rgba(48, 40, 59, 0.16);
+}
+
+.popover-filtros .campo-filtro-busca {
+    grid-column: 1 / -1;
+}
+
+.popover-filtros .btn-limpar-filtros {
+    grid-column: 1 / -1;
+}
+
+.popover-filtros::before {
+    content: "";
+    position: absolute;
+    top: -0.35rem;
+    right: 0.9rem;
+    width: 0.65rem;
+    height: 0.65rem;
+    border-top: 1px solid #e5e0ea;
+    border-left: 1px solid #e5e0ea;
+    background: #fff;
+    transform: rotate(45deg);
+}
+
+.filtros-lista[hidden],
+.filtros-historico-financeiro[hidden] {
+    display: none;
+}
+
+.lista-detalhada {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.estado-lista {
+    margin: 0;
+    padding: 2.5rem 1rem;
+    border: 1px dashed #ded8e7;
+    border-radius: 12px;
+    color: var(--color-font3);
+    text-align: center;
+    font-size: 0.85rem;
+}
+
+.grade-devolucoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+}
+
+.grupo-devolucoes {
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid #eeeaf2;
+    border-radius: 12px;
+    background: #fcfbfd;
+}
+
+.grupo-devolucoes h3 {
+    color: #30283b;
+    font-size: 1rem;
+}
+
+.descricao-grupo {
+    margin: 0.25rem 0 0.9rem;
+    color: var(--color-font3);
+    font-size: 0.78rem;
+}
+
+.controles-periodo-ampliados {
+    justify-content: flex-end;
+    max-width: 52rem;
+    margin-bottom: 0;
+    padding: 0;
+    background: transparent;
+}
+
+.total-formas-pagamento {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.2rem;
+    color: var(--color-font3);
+    font-size: 0.78rem;
+}
+
+.total-formas-pagamento strong {
+    color: var(--gr2);
+    font-family: var(--fonte2);
+    font-size: 1.45rem;
+}
+
+.conteudo-formas-pagamento {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 0.75fr);
+    align-items: center;
+    gap: 2rem;
+}
+
+.grafico-pagamentos-area {
+    position: relative;
+    height: 250px;
+}
+
+.estado-grafico {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    color: var(--color-font3);
+    font-size: 0.85rem;
+}
+
+.legenda-pagamentos {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.item-legenda-pagamento {
+    display: grid;
+    grid-template-columns: 0.75rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: 10px;
+    background: #faf8fc;
+    color: var(--color-font4);
+    font-size: 0.82rem;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+}
+
+.item-legenda-pagamento:hover,
+.item-legenda-pagamento:focus-visible,
+.item-legenda-pagamento.ativo {
+    background: #f1eafa;
+    outline: none;
+}
+
+.item-legenda-pagamento strong {
+    color: #30283b;
+    font-variant-numeric: tabular-nums;
+}
+
+.marcador-pagamento {
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+}
+
+.marcador-pagamento.pix {
+    background: #7a4fc4;
+}
+
+.marcador-pagamento.dinheiro {
+    background: #56a879;
+}
+
+.marcador-pagamento.cartao-credito {
+    background: #d5a34d;
+}
+
+.marcador-pagamento.cartao-debito {
+    background: #7f9eb7;
+}
+
+.filtros-historico-financeiro {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(9rem, 1fr)) repeat(2, minmax(9rem, 1fr)) auto;
+    align-items: end;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+    padding: 1rem;
+    border-radius: 12px;
+    background: #faf8fc;
+}
+
+.filtros-historico-financeiro.popover-filtros {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(42rem, calc(100vw - 2rem));
+}
+
+.campo-filtro {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.campo-filtro-busca {
+    grid-column: span 2;
+}
+
+.campo-filtro label {
+    color: var(--color-font3);
+    font-size: 0.78rem;
+}
+
+.campo-filtro input,
+.campo-filtro select {
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--linha2);
+    border-radius: 9px;
+    background: white;
+    color: var(--color-font4);
+    font: inherit;
+}
+
+.campo-filtro input:focus,
+.campo-filtro select:focus {
+    outline: none;
+    border-color: #b89ad9;
+    box-shadow: var(--sombra-busca);
+}
+
+.btn-limpar-filtros {
+    min-height: 2.5rem;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid var(--linha2);
+    border-radius: 9px;
+    background: white;
+    color: var(--gr2);
+    font: inherit;
+    cursor: pointer;
+}
+
+.tabela-financeira-wrapper {
+    overflow-x: auto;
+}
+
+.tabela-financeira {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 52rem;
+    font-size: 0.82rem;
+}
+
+.tabela-financeira th,
+.tabela-financeira td {
+    padding: 0.85rem 0.75rem;
+    border-bottom: 1px solid #eeeaf2;
+    text-align: left;
+    vertical-align: middle;
+}
+
+.tabela-financeira th {
+    background: #faf8fc;
+    color: var(--color-font3);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.tabela-financeira tbody tr:hover {
+    background: #fcfbfd;
+}
+
+.estado-tabela-financeira {
+    padding: 2.5rem 1rem !important;
+    color: var(--color-font3);
+    text-align: center !important;
+}
+
 @media (max-width: 1100px) {
     .cards-f-2 {
         gap: 1rem;
@@ -1873,6 +2335,24 @@ header button:hover {
     .resumo-periodo {
         margin-left: 1.5rem;
         margin-right: 1.5rem;
+    }
+
+    .secao-financeira {
+        margin-left: 1.5rem;
+        margin-right: 1.5rem;
+    }
+
+    .visao-geral-financeira .cabecalho-secao-financeira {
+        margin-left: 1.5rem;
+        margin-right: 1.5rem;
+    }
+
+    .filtros-historico-financeiro {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .campo-filtro-busca {
+        grid-column: span 1;
     }
 
     .cards-f-2 {
@@ -1922,6 +2402,19 @@ header button:hover {
     }
 
     .cards-f-2 {
+        grid-template-columns: 1fr;
+    }
+
+    .conteudo-formas-pagamento {
+        grid-template-columns: 1fr;
+    }
+
+    .filtros-historico-financeiro {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .filtros-lista,
+    .grade-devolucoes {
         grid-template-columns: 1fr;
     }
 }
@@ -1991,6 +2484,16 @@ header button:hover {
         margin: 0 1.25rem 1.25rem;
     }
 
+    .secao-financeira {
+        margin: 0 1.25rem 1.25rem;
+        padding: 1rem;
+    }
+
+    .visao-geral-financeira .cabecalho-secao-financeira {
+        margin-left: 1.25rem;
+        margin-right: 1.25rem;
+    }
+
     .grafico-card {
         padding: 1rem;
     }
@@ -2023,6 +2526,66 @@ header button:hover {
     .indicadores-periodo {
         grid-template-columns: 1fr;
         gap: 0.9rem;
+        width: 100%;
+    }
+
+    .cabecalho-secao-financeira {
+        flex-direction: column;
+    }
+
+    .cabecalho-secao-financeira > .controles-periodo-ampliados {
+        width: 100%;
+        justify-content: flex-start;
+    }
+
+    .cabecalho-titulo-acoes {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .acoes-cabecalho-financeiro {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .resumo-secao {
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .total-formas-pagamento {
+        align-items: flex-start;
+    }
+
+    .grafico-pagamentos-area {
+        height: 220px;
+    }
+
+    .filtros-historico-financeiro {
+        grid-template-columns: 1fr;
+    }
+
+    .popover-filtros,
+    .filtros-historico-financeiro.popover-filtros {
+        position: fixed;
+        top: 1rem;
+        right: 1rem;
+        left: 1rem;
+        width: auto;
+        max-height: calc(100vh - 2rem);
+        overflow-y: auto;
+        grid-template-columns: 1fr;
+    }
+
+    .popover-filtros .campo-filtro-busca {
+        grid-column: auto;
+    }
+
+    .popover-filtros::before {
+        display: none;
+    }
+
+    .btn-limpar-filtros {
         width: 100%;
     }
 

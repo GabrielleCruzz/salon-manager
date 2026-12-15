@@ -162,7 +162,9 @@
     }
 
     mostrarData();
-    carregarAgendamentosHoje();
+    if (document.getElementById("lista-agendamentos-hoje")) {
+        carregarAgendamentosHoje();
+    }
 
     if (!document.querySelector(".form-agendamento")) return;
 
