@@ -367,12 +367,12 @@ header button:hover {
     color: var(--color-concluido);
 }
 
-.em_andamento {
+.em-andamento {
     background-color: var(--bg-em-andamento);
     color: var(--color-em-andamento);
 }
 
-.nao_iniciado {
+.nao-iniciado {
     background-color: var(--bg-nao-iniciado);
     color: var(--color-nao-iniciado);
 }
@@ -552,7 +552,7 @@ header button:hover {
 
 /* ===== Status do agendamento ===== */
 
-.agenda .concluido, .agenda .em_andamento, .agenda .nao_iniciado {
+.agenda .concluido, .agenda .em-andamento, .agenda .nao-iniciado {
     border-radius: 15px;
     margin: 1rem;
     color: black;
@@ -577,14 +577,14 @@ header button:hover {
 
 /* Em andamento */
 
-.agenda .em_andamento {
+.agenda .em-andamento {
     border-left: 4px solid var(--color-em-andamento);
     background: var(--bg-em-andamento);
 }
 
 /* Não iniciado */
 
-.agenda .nao_iniciado {
+.agenda .nao-iniciado {
     border-left: 4px solid var(--color-nao-iniciado);
     background: var(--bg-nao-iniciado);
 }
@@ -942,7 +942,7 @@ header button:hover {
     transform: translate(-50%, 0);
 }
 
-.descricao .concluido, .descricao .em_andamento, .descricao .nao_iniciado{
+.descricao .concluido, .descricao .em-andamento, .descricao .nao-iniciado{
     width: 15px;
     height: 15px;
     border-radius: 3px;
@@ -953,12 +953,12 @@ header button:hover {
     background-color: var(--color-concluido);
 }
 
-.descricao .em_andamento{
+.descricao .em-andamento{
     background-color: var(--color-em-andamento);
     margin-left: 1.3rem;
 }
 
-.descricao .nao_iniciado{
+.descricao .nao-iniciado{
     background-color: var(--color-nao-iniciado);
     margin-left: 1.3rem;
 }
@@ -1226,12 +1226,12 @@ header button:hover {
     white-space: nowrap;
 }
 
-.status-nao_iniciado {
+.status-nao-iniciado {
     color: var(--gr2);
     background: var(--bg-nao-iniciado);
 }
 
-.status-em_andamento {
+.status-em-andamento {
     color: #86550a;
     background: var(--bg-em-andamento);
 }

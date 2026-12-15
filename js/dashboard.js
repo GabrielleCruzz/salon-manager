@@ -229,7 +229,7 @@
         linhaHora.appendChild(horaTexto);
 
         const atendimento = document.createElement("div");
-        atendimento.classList.add("linha-cliente", "nao_iniciado");
+        atendimento.classList.add("linha-cliente", "nao-iniciado");
         atendimento.dataset.id = crypto.randomUUID();
         atendimento.dataset.status = "nao_iniciado";
         atendimento.dataset.data = formAgendamento.querySelector("#data-agendamento").value;

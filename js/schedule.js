@@ -142,6 +142,15 @@
         }[status] || status || "Não informado";
     }
 
+    function statusClass(status) {
+        return {
+            nao_iniciado: "nao-iniciado",
+            em_andamento: "em-andamento",
+            concluido: "concluido",
+            cancelado: "cancelado"
+        }[status] || "";
+    }
+
     function paymentMethodForDisplay(method) {
         return {
             pix: "Pix",
@@ -316,7 +325,7 @@
         const end = String(appointment.horario_fim || "").slice(0, 5);
         timeColumn.appendChild(makeElement("p", "", `${start} - ${end}`));
 
-        const card = makeElement("div", `linha-cliente ${appointment.status}`);
+        const card = makeElement("div", `linha-cliente ${statusClass(appointment.status)}`);
         card.dataset.id = appointment.id;
 
         const info = makeElement("div", "info-agendamento");
@@ -878,7 +887,7 @@
         reportIdentity.appendChild(makeElement("p", "titulo-relatorio", "Relatório do atendimento"));
         reportHeader.append(
             reportIdentity,
-            makeElement("span", `status-relatorio status-${appointment.status}`,
+            makeElement("span", `status-relatorio status-${statusClass(appointment.status)}`,
                 statusForDisplay(appointment.status))
         );
 
