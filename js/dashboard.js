@@ -37,7 +37,133 @@
             `${diaSemana}, ${dia} de ${mes} de ${ano}`;
     }
 
+    // Consulta os agendamentos cadastrados, enviando o token de autenticação do salão.
+    const API_URL = "http://localhost:3000";
+
+    async function apiRequest(endpoint) {
+        const token = localStorage.getItem("salonManager.token.v1");
+
+        const response = await fetch(`${API_URL}${endpoint}`, {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        });
+
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok) {
+            throw new Error("Não foi possível carregar os agendamentos.");
+        }
+
+        return data;
+    }
+
+    function dataLocalAtual() {
+        const agora = new Date();
+
+        return [
+            agora.getFullYear(),
+            String(agora.getMonth() + 1).padStart(2, "0"),
+            String(agora.getDate()).padStart(2, "0")
+        ].join("-");
+    }
+
+    function statusParaExibicao(status) {
+        const nomes = {
+            nao_iniciado: "Não iniciado",
+            em_andamento: "Em andamento",
+            concluido: "Concluído",
+            cancelado: "Cancelado"
+        };
+
+        return nomes[status] || "Status desconhecido";
+    }
+
+    function classeStatus(status) {
+        return {
+            nao_iniciado: "nao-iniciado",
+            em_andamento: "em-andamento",
+            concluido: "concluido",
+            cancelado: "cancelado"
+        }[status] || "";
+    }
+
+    function renderizarAgendamento(agendamento) {
+        const card = document.createElement("div");
+        card.classList.add("comp-lista");
+
+        const horario = document.createElement("div");
+        horario.classList.add("horario");
+
+        const hora = document.createElement("p");
+        hora.textContent = agendamento.horario_inicio.slice(0, 5);
+        horario.appendChild(hora);
+
+        const informacoes = document.createElement("div");
+        informacoes.classList.add("informacoes");
+
+        const cliente = document.createElement("p");
+        cliente.classList.add("cliente");
+        cliente.textContent = agendamento.cliente;
+
+        const atendimento = document.createElement("div");
+        atendimento.classList.add("atend");
+
+        agendamento.procedimentos.forEach(item => {
+            const descricao = document.createElement("span");
+            descricao.textContent = `${item.procedimento} • ${item.profissional}`;
+            atendimento.appendChild(descricao);
+        });
+
+        informacoes.append(cliente, atendimento);
+
+        const status = document.createElement("div");
+        status.classList.add("status");
+        status.classList.add(`status-${classeStatus(agendamento.status)}`);
+        status.textContent = statusParaExibicao(agendamento.status);
+
+        card.append(horario, informacoes, status);
+
+        return card;
+    }
+
+    async function carregarAgendamentosHoje() {
+        const lista = document.getElementById("lista-agendamentos-hoje");
+
+        try {
+            const agendamentos = await apiRequest("/agendamentos");
+
+            const hoje = dataLocalAtual();
+
+            const agendamentosHoje = agendamentos
+                .filter(agendamento => agendamento.data === hoje)
+                .sort((a, b) => a.horario_inicio.localeCompare(b.horario_inicio));
+
+            lista.replaceChildren();
+
+            if (agendamentosHoje.length === 0) {
+                const mensagem = document.createElement("p");
+                mensagem.textContent = "Nenhum agendamento para hoje.";
+                lista.appendChild(mensagem);
+                return;
+            }
+
+            agendamentosHoje.forEach(agendamento => {
+                lista.appendChild(renderizarAgendamento(agendamento));
+            });
+
+        } catch (erro) {
+            console.error("Erro ao carregar agendamentos do dia:", erro);
+            const mensagem = document.createElement("p");
+            mensagem.className = "agenda-carregando";
+            mensagem.textContent = "Não foi possível carregar os agendamentos.";
+            lista.replaceChildren(mensagem);
+        }
+    }
+
     mostrarData();
+    carregarAgendamentosHoje();
+
     if (!document.querySelector(".form-agendamento")) return;
 
     // Modal de novo agendamento
@@ -234,8 +360,7 @@
         atendimento.dataset.status = "nao_iniciado";
         atendimento.dataset.data = formAgendamento.querySelector("#data-agendamento").value;
         atendimento.dataset.valor = totalAgendamento.value.trim();
-        atendimento.dataset.observacoes =
-            formAgendamento.querySelector("#observacoes-agendamento").value.trim();
+        atendimento.dataset.observacoes = formAgendamento.querySelector("#observacoes-agendamento").value.trim();
         atendimento.dataset.professionalAssignments = JSON.stringify(assignments);
 
         const info = document.createElement("div");

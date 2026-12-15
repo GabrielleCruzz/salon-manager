@@ -51,6 +51,23 @@ main {
     width: calc(100% - 14.5rem);
 }
 
+.informacoes {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.atend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.comp-lista .status{
+    display: flex;
+    align-items: center;
+}
+
 /* ---------- Menu lateral ---------- */
 
 .menu {
@@ -456,6 +473,10 @@ header button:hover {
     display: flex;
     align-items: center;
     justify-content: center;
+}
+
+.card-agenda .agenda-carregando {
+    min-height: 15rem;
 }
 
 .agenda-mensagem {
