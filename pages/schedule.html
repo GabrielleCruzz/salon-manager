@@ -6,7 +6,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
     <link rel="stylesheet" href="../css/style.css">
-    <script src="../js/dashboard.js" defer></script>
     <script src="../js/schedule.js" defer></script>
     <title>Agenda</title>
 </head>
@@ -15,7 +14,6 @@
     <div id="menu"></div>
 
     <main>
-
         <header class="header header-agenda-page">
             <div>
                 <p class="nome-page">Agenda</p>
@@ -31,6 +29,14 @@
                 <div class="concluido"></div>Concluído
                 <div class="em_andamento"></div>Em andamento
                 <div class="nao_iniciado"></div>Não iniciado
+                <span class="status-legenda status-legenda-cancelado" tabindex="0"
+                    aria-describedby="descricao-status-cancelado">
+                    <span class="cancelado" aria-hidden="true"></span>
+                    Cancelado
+                    <span class="tooltip-status" id="descricao-status-cancelado" role="tooltip">
+                        Agendamento cancelado e não será realizado. Os dados e o histórico do agendamento continuam disponíveis no sistema.
+                    </span>
+                </span>
             </div>
             <div class="navegacao-agenda-data" aria-label="Navegar entre datas da agenda">
                 <button class="btn-dia-agenda" id="dia-anterior" type="button" aria-label="Dia anterior">
@@ -43,196 +49,27 @@
             </div>
         </div>
 
-        <div class="agenda">
+        <p class="agenda-mensagem" id="agenda-mensagem" role="status" hidden></p>
+
+        <div class="agenda" aria-busy="true">
             <div class="header-agenda">
                 <p class="titulo hora-titulo">Horário</p>
                 <p class="titulo agendamento-titulo">Agendamento</p>
             </div>
+            <p class="agenda-carregando" id="agenda-carregando">Carregando agendamentos...</p>
             <p class="agenda-vazia" id="agenda-vazia" hidden>Nenhum agendamento nesta data.</p>
-
-            <div class="linha-agenda">
-                <div class="linha-hora">
-                    <p>09:00 - 10:00</p>
-                </div>
-
-                <div class="linha-cliente" data-status="nao_iniciado" data-horario-inicio="09:00" data-horario-fim="10:00">
-
-                    <div class="info-agendamento">
-                        <p class="cliente">Maria da Silva</p>
-                        <p class="procedimento">Coloração &#8226 Escova</p>
-                        <p class="profissional">
-                            <i class="ti ti-users"></i>
-                            Val
-                        </p>
-                    </div>
-
-                    <div class="acoes-agendamento">
-                        <button class="btn-status">
-                            Iniciar procedimento
-                        </button>
-                        <button class="btn-editar" title="Editar">
-                            <i class="ti ti-pencil"></i>
-                        </button>
-                    </div>
-
-                </div>
-            </div>
-
-            <div class="linha-agenda">
-                <div class="linha-hora">
-                    <p>00:00</p>
-                </div>
-
-                <div class="linha-cliente" data-status="nao_iniciado">
-
-                    <div class="info-agendamento">
-                        <p class="cliente">Cliente</p>
-                        <p class="procedimento">Procedimento</p>
-                        <p class="profissional">
-                            <i class="ti ti-users"></i>
-                            Profissional
-                        </p>
-                    </div>
-
-                    <div class="acoes-agendamento">
-                        <button class="btn-status">
-                            Iniciar procedimento
-                        </button>
-                        <button class="btn-editar" title="Editar">
-                            <i class="ti ti-pencil"></i>
-                        </button>
-                    </div>
-
-                </div>
-            </div>
-
-            <div class="linha-agenda">
-                <div class="linha-hora">
-                    <p>00:00</p>
-                </div>
-
-                <div class="linha-cliente" data-status="nao_iniciado">
-
-                    <div class="info-agendamento">
-                        <p class="cliente">Cliente</p>
-                        <p class="procedimento">Procedimento</p>
-                        <p class="profissional">
-                            <i class="ti ti-users"></i>
-                            Profissional
-                        </p>
-                    </div>
-
-                    <div class="acoes-agendamento">
-                        <button class="btn-status">
-                            Iniciar procedimento
-                        </button>
-                        <button class="btn-editar" title="Editar">
-                            <i class="ti ti-pencil"></i>
-                        </button>
-                    </div>
-
-                </div>
-            </div>
-
-            <div class="linha-agenda">
-                <div class="linha-hora">
-                    <p>00:00</p>
-                </div>
-
-                <div class="linha-cliente" data-status="nao_iniciado">
-
-                    <div class="info-agendamento">
-                        <p class="cliente">Cliente</p>
-                        <p class="procedimento">Procedimento</p>
-                        <p class="profissional">
-                            <i class="ti ti-users"></i>
-                            Profissional
-                        </p>
-                    </div>
-
-                    <div class="acoes-agendamento">
-                        <button class="btn-status">
-                            Iniciar procedimento
-                        </button>
-                        <button class="btn-editar" title="Editar">
-                            <i class="ti ti-pencil"></i>
-                        </button>
-                    </div>
-
-                </div>
-            </div>
-
-            <div class="linha-agenda">
-                <div class="linha-hora">
-                    <p>00:00</p>
-                </div>
-
-                <div class="linha-cliente" data-status="nao_iniciado">
-
-                    <div class="info-agendamento">
-                        <p class="cliente">Cliente</p>
-                        <p class="procedimento">Procedimento</p>
-                        <p class="profissional">
-                            <i class="ti ti-users"></i>
-                            Profissional
-                        </p>
-                    </div>
-
-                    <div class="acoes-agendamento">
-                        <button class="btn-status">
-                            Iniciar procedimento
-                        </button>
-                        <button class="btn-editar" title="Editar">
-                            <i class="ti ti-pencil"></i>
-                        </button>
-                    </div>
-
-                </div>
-            </div>
-
-            <div class="linha-agenda">
-                <div class="linha-hora">
-                    <p>00:00</p>
-                </div>
-
-                <div class="linha-cliente" data-status="nao_iniciado">
-
-                    <div class="info-agendamento">
-                        <p class="cliente">Cliente</p>
-                        <p class="procedimento">Procedimento</p>
-                        <p class="profissional">
-                            <i class="ti ti-users"></i>
-                            Profissional
-                        </p>
-                    </div>
-
-                    <div class="acoes-agendamento">
-                        <button class="btn-status">
-                            Iniciar procedimento
-                        </button>
-                        <button class="btn-editar" title="Editar">
-                            <i class="ti ti-pencil"></i>
-                        </button>
-                    </div>
-
-                </div>
-
-            </div>
         </div>
-
     </main>
 
-    <!-- Modal de cobrança de serviço  -->
-
-    <div class="overlay-cobranca">
+    <div class="overlay-cobranca" id="overlay-cobranca">
         <div class="modal modal-cobranca">
             <div class="header-cobranca">
-                <h1>Finalizar atendimento</h1>
-                <button class="fechar" id="fechar-cobranca">
+                <h1>Registrar recebimento</h1>
+                <button class="fechar" id="fechar-cobranca" type="button" aria-label="Fechar">
                     <i class="ti ti-x"></i>
                 </button>
             </div>
-            <form>
+            <form id="form-recebimento">
                 <div class="resumo-atend" aria-live="polite">
                     <div class="linha-resumo">
                         <p>Cliente</p>
@@ -240,79 +77,67 @@
                     </div>
                     <div class="linha-resumo linha-resumo-procedimentos">
                         <div class="titulo-resumo-procedimentos">
-                            <p>Serviços realizados</p>
+                            <p>Procedimentos</p>
                             <span id="quantidade-procedimentos" class="quantidade-procedimentos"></span>
                         </div>
                         <ul id="resumo-procedimentos" class="lista-resumo-procedimentos"></ul>
                     </div>
                     <div class="linha-resumo">
-                        <p>Profissional</p>
-                        <span id="resumo-profissional">-</span>
+                        <p>Saldo restante</p>
+                        <span id="resumo-valor">-</span>
                     </div>
-                    <div class="linha-resumo">
-                        <p>Valor</p>
-                        <span id="resumo-valor">Informe o valor</span>
+                </div>
+                <section class="historico-recebimentos" aria-labelledby="titulo-historico-recebimentos">
+                    <div class="titulo-historico-recebimentos">
+                        <h2 id="titulo-historico-recebimentos">Recebimentos já registrados</h2>
+                        <span id="quantidade-recebimentos" class="quantidade-recebimentos">0</span>
                     </div>
+                    <div id="lista-historico-recebimentos" class="lista-historico-recebimentos"></div>
+                </section>
+                <div class="campo">
+                    <label class="titulo" for="tipoRecebimento">Tipo de recebimento</label>
+                    <select id="tipoRecebimento" required>
+                        <option value="pagamento">Pagamento</option>
+                        <option value="sinal">Sinal</option>
+                    </select>
                 </div>
                 <div class="campo">
                     <label class="titulo" for="formaPagamento">Forma de pagamento</label>
-                    <select id="formaPagamento">
+                    <select id="formaPagamento" required>
                         <option value="pix">Pix</option>
-                        <option value="debito">Cartão (débito)</option>
-                        <option value="credito">Cartão (crédito)</option>
+                        <option value="cartao_debito">Cartão (débito)</option>
+                        <option value="cartao_credito">Cartão (crédito)</option>
                         <option value="dinheiro">Dinheiro</option>
                     </select>
                 </div>
                 <div class="campo">
                     <label class="titulo" for="valorPagamento">Valor recebido</label>
-                    <input type="text" id="valorPagamento" inputmode="decimal" placeholder="R$ 0,00">
+                    <input type="text" id="valorPagamento" inputmode="decimal" placeholder="R$ 0,00" required>
                 </div>
-                <div class="campo" id="campoParcelas" hidden>
-                    <label class="titulo" for="parcelasPagamento">Parcelas</label>
-                    <select id="parcelasPagamento">
-                        <option value="1">1x</option>
-                        <option value="2">2x</option>
-                        <option value="3">3x</option>
-                        <option value="4">4x</option>
-                        <option value="5">5x</option>
-                        <option value="6">6x</option>
-                        <option value="7">7x</option>
-                        <option value="8">8x</option>
-                        <option value="9">9x</option>
-                        <option value="10">10x</option>
-                        <option value="11">11x</option>
-                        <option value="12">12x</option>
-                    </select>
-                    <small id="valorParcela"></small>
-                </div>
-                <div class="erro-pagamento" id="erroPagamento">
-                    Digite um valor válido
-                </div>
-
+                <p class="mensagem-formulario" id="erroPagamento" role="alert" hidden></p>
                 <div class="btn-confirm">
-                    <button class="confirmar-pag" type="button" id="confirmarPagamento">
-                        Confirmar pagamento
+                    <button class="confirmar-pag" type="submit" id="confirmarPagamento">
+                        Confirmar recebimento
                     </button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- Modal para novo agendamento -->
-
     <div class="overlay" id="overlay-add-cliente">
         <div class="modal modal-agendamento">
             <div class="modal-header">
                 <h1>Novo agendamento</h1>
-                <button class="fechar" id="fechar-modal">
+                <button class="fechar" id="fechar-modal" type="button" aria-label="Fechar">
                     <i class="ti ti-x"></i>
                 </button>
             </div>
 
             <form class="form-agendamento">
                 <div class="campo">
-                    <label>Cliente</label>
-                    <input type="text" id="cliente-agendamento" placeholder="Nome da cliente">
+                    <label for="cliente-agendamento">Cliente</label>
+                    <input type="text" id="cliente-agendamento" autocomplete="off" required
+                        placeholder="Digite o nome da cliente">
                 </div>
 
                 <div class="campo">
@@ -327,12 +152,10 @@
                         <label for="data-agendamento">Data</label>
                         <input type="date" id="data-agendamento" required>
                     </div>
-
                     <div class="campo">
                         <label for="horario-agendamento">Início</label>
                         <input type="time" id="horario-agendamento" required>
                     </div>
-
                     <div class="campo">
                         <label for="horario-fim-agendamento">Fim</label>
                         <input type="time" id="horario-fim-agendamento" required>
@@ -340,21 +163,29 @@
                 </div>
 
                 <div class="campo">
-                    <label>Valor</label>
-                    <input type="text" id="valor-agendamento" inputmode="decimal" placeholder="R$ 0,00">
+                    <label for="valor-agendamento">Valor total</label>
+                    <input type="text" id="valor-agendamento" readonly>
                 </div>
                 <div class="campo">
-                    <label>Observações</label>
+                    <label class="opcao-sinal" for="configurar-sinal">
+                        <input type="checkbox" id="configurar-sinal">
+                        Configurar sinal
+                    </label>
+                </div>
+                <div class="campo" id="campo-percentual-sinal" hidden>
+                    <label for="percentual-sinal">Percentual do sinal</label>
+                    <input type="number" id="percentual-sinal" min="0" max="100" step="0.01" inputmode="decimal">
+                    <small id="valor-sinal">Valor do sinal: R$ 0,00</small>
+                </div>
+                <div class="campo">
+                    <label for="observacoes-agendamento">Observações</label>
                     <textarea id="observacoes-agendamento" rows="4"
                         placeholder="Digite alguma observação..."></textarea>
                 </div>
+                <p class="mensagem-formulario" id="erro-agendamento" role="alert" hidden></p>
                 <div class="acoes">
-                    <button type="button" class="cancelar">
-                        Cancelar
-                    </button>
-                    <button type="submit" class="salvar">
-                        Salvar agendamento
-                    </button>
+                    <button type="button" class="cancelar" id="cancelar-agendamento">Cancelar</button>
+                    <button type="submit" class="salvar">Salvar agendamento</button>
                 </div>
             </form>
         </div>
@@ -370,40 +201,49 @@
             </div>
 
             <form class="edt-form-agendamento">
-                <section class="relatorio-atendimento" aria-label="Relatório do atendimento" hidden></section>
-                <div class="edt-campos">
+                <section class="relatorio-atendimento" id="detalhes-atendimento"
+                    aria-label="Detalhes do agendamento"></section>
+                <div class="edt-campos" hidden>
                     <div class="campo">
                         <label for="edt-cliente">Cliente</label>
-                        <input type="text" id="edt-cliente" placeholder="Nome da cliente" required>
+                        <input type="text" id="edt-cliente" autocomplete="off" required
+                            placeholder="Digite o nome da cliente">
                     </div>
-
                     <div class="campo">
                         <div id="edt-lista-procedimentos"></div>
                         <button type="button" class="btn-adicionar-procedimento" id="edt-adicionar-procedimento">
                             Adicionar procedimento
                         </button>
                     </div>
-
                     <div class="linha-form">
                         <div class="campo">
                             <label for="edt-data">Data</label>
                             <input type="date" id="edt-data" required>
                         </div>
-
                         <div class="campo">
-                            <label for="edt-horario">Horário de início</label>
+                            <label for="edt-horario">Início</label>
                             <input type="time" id="edt-horario" required>
                         </div>
-
                         <div class="campo">
-                            <label for="edt-horario-fim">Horário de término</label>
+                            <label for="edt-horario-fim">Fim</label>
                             <input type="time" id="edt-horario-fim" required>
                         </div>
                     </div>
-
                     <div class="campo">
-                        <label for="edt-valor">Valor</label>
-                        <input type="text" id="edt-valor" inputmode="decimal" placeholder="R$ 0,00">
+                        <label for="edt-valor">Valor total</label>
+                        <input type="text" id="edt-valor" readonly>
+                    </div>
+                    <div class="campo">
+                        <label class="opcao-sinal" for="edt-configurar-sinal">
+                            <input type="checkbox" id="edt-configurar-sinal">
+                            Configurar sinal
+                        </label>
+                    </div>
+                    <div class="campo" id="edt-campo-percentual-sinal" hidden>
+                        <label for="edt-percentual-sinal">Percentual do sinal</label>
+                        <input type="number" id="edt-percentual-sinal" min="0" max="100" step="0.01"
+                            inputmode="decimal">
+                        <small id="edt-valor-sinal">Valor do sinal: R$ 0,00</small>
                     </div>
                     <div class="campo">
                         <label for="edt-observacoes">Observações</label>
@@ -411,18 +251,27 @@
                     </div>
                 </div>
 
-                <div class="acoes acoes-edt">
-                    <div class="excluir-atend">
-                        <button type="button" class="btn-excluir-atendimento">Excluir atendimento</button>
+                <p class="mensagem-formulario" id="edt-mensagem" role="alert" hidden></p>
+                <div class="acoes acoes-edt" id="acoes-edt-agendamento">
+                    <div class="acoes-agendamento-detalhes">
+                        <button type="button" class="btn-excluir-atendimento" id="btn-excluir-atendimento" hidden>
+                            Excluir
+                        </button>
+                        <button type="button" class="btn-realizar-recebimento" id="btn-abrir-recebimento" hidden>
+                            Registrar recebimento
+                        </button>
+                        <button type="button" class="btn-cancelar-atendimento" id="btn-cancelar-atendimento" hidden>
+                            Cancelar agendamento
+                        </button>
                     </div>
                     <div class="btns-modal-atend">
-                        <button type="button" class="cancelarEdt">Cancelar</button>
-                        <button type="submit" class="salvar">Salvar alterações</button>
+                        <button type="button" class="cancelarEdt" id="btn-fechar-detalhes">Fechar</button>
+                        <button type="button" class="salvar" id="btn-editar-agendamento" hidden>Editar</button>
+                        <button type="submit" class="salvar" id="btn-salvar-edicao" hidden>Salvar</button>
                     </div>
                 </div>
             </form>
         </div>
-    </div>
     </div>
 
     <script src="../js/menu.js"></script>

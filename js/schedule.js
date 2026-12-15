@@ -58,6 +58,8 @@
     const paymentSummaryProcedures = document.getElementById("resumo-procedimentos");
     const paymentSummaryCount = document.getElementById("quantidade-procedimentos");
     const paymentSummaryBalance = document.getElementById("resumo-valor");
+    const paymentHistory = document.getElementById("lista-historico-recebimentos");
+    const paymentHistoryCount = document.getElementById("quantidade-recebimentos");
 
     const state = {
         appointments: [],
@@ -1224,11 +1226,48 @@
         paymentType.value = signalAllowed ? "sinal" : "pagamento";
     }
 
+    function renderPaymentHistory(receipts) {
+        paymentHistory.replaceChildren();
+        paymentHistoryCount.textContent = String(receipts.length);
+
+        if (!receipts.length) {
+            paymentHistory.appendChild(makeElement(
+                "p",
+                "historico-recebimentos-vazio",
+                "Nenhum recebimento registrado."
+            ));
+            return;
+        }
+
+        receipts.forEach(receipt => {
+            const item = makeElement("article", "item-historico-recebimento");
+            item.append(
+                makeElement(
+                    "span",
+                    "tipo-historico-recebimento",
+                    receipt.tipo === "sinal" ? "Sinal" : "Pagamento"
+                ),
+                makeElement(
+                    "strong",
+                    "valor-historico-recebimento",
+                    formatCurrency(moneyToCents(receipt.valor) || 0)
+                ),
+                makeElement(
+                    "span",
+                    "detalhe-historico-recebimento",
+                    `${paymentMethodForDisplay(receipt.forma_pagamento)} • ${dateTimeForDisplay(receipt.data_recebimento)}`
+                )
+            );
+            paymentHistory.appendChild(item);
+        });
+    }
+
     function openPaymentModal(appointment) {
         state.currentDetail = appointment;
         paymentForm.reset();
         showMessage(paymentError, "");
         populatePaymentSummary(appointment);
+        renderPaymentHistory(appointment.recebimentos);
         setOverlayOpen(overlayDetails, false);
         setOverlayOpen(paymentOverlay, true);
     }
@@ -1292,7 +1331,12 @@
                 `/agendamentos/${encodeURIComponent(appointment.id)}/cancelar`,
                 { method: "POST" }
             );
-            await refreshAfterOperation(appointment.id);
+            setOverlayOpen(overlayDetails, false);
+            state.currentDetail = null;
+            const refreshed = await refreshAfterOperation();
+            if (refreshed) {
+                showMessage(agendaMessage, "Agendamento cancelado com sucesso.", "success");
+            }
         } catch (error) {
             tratarErro(
                 detailsMessage,
@@ -1469,11 +1513,14 @@
                     }
                 }
             );
-            closePaymentModal();
-            const refreshed = await refreshAfterOperation();
-            if (refreshed && await openDetails(appointmentId, true)) {
-                showMessage(agendaMessage, "");
-            }
+            const appointment = await apiRequest(
+                `/agendamentos/${encodeURIComponent(appointmentId)}`
+            );
+            state.currentDetail = appointment;
+            populatePaymentSummary(appointment);
+            renderPaymentHistory(appointment.recebimentos);
+            paymentAmount.value = "";
+            await refreshAfterOperation();
         } catch (error) {
             tratarErro(
                 paymentError,
