@@ -1377,11 +1377,13 @@ router.post('/agendamentos/:id/concluir', autenticar, async (req, res) => {
         }
 
         await conexaoDB.execute(
-            `UPDATE agendamento SET status = 'concluido'
-             WHERE id_agendamento = ? AND id_salao = ? AND status = 'em_andamento'`,
+            `UPDATE agendamento
+            SET status = 'concluido',
+                data_conclusao = CURRENT_TIMESTAMP
+            WHERE id_agendamento = ? AND id_salao = ? AND status = 'em_andamento'`,
             [idAgendamento, idSalao]
         );
-
+        
         await conexaoDB.commit();
         transacaoIniciada = false;
 

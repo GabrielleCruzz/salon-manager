@@ -78,6 +78,7 @@ CREATE TABLE agendamento (
     id_salao INT NOT NULL,
     id_cliente INT NOT NULL,
     data DATE NOT NULL,
+    data_conclusao DATETIME NULL,
     horario_inicio TIME NOT NULL,
     horario_fim TIME NOT NULL,
     valor_total DECIMAL(10,2) NOT NULL DEFAULT 0.00,
