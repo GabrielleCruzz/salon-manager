@@ -295,6 +295,7 @@ router.get('/financeiro/devolucoes', autenticar, async (req, res) => {
                 ON s.id_agendamento = a.id_agendamento
                 AND s.id_salao = a.id_salao
             WHERE a.id_salao = ?
+            AND d.status IN ('pendente', 'realizada')
             ORDER BY
                 CASE
                     WHEN d.status = 'pendente' THEN 0

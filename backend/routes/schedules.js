@@ -190,18 +190,6 @@ function validarIdParametro(id, descricao = 'Agendamento') {
     return Number(id);
 }
 
-function normalizarServicos(lista) {
-    return lista.map(servico => ({
-        id_procedimento: Number(servico.id_procedimento),
-        id_profissional: Number(servico.id_profissional),
-        valor_centavos: decimalBancoParaCentavos(servico.valor)
-    })).sort((a, b) => (
-        a.id_procedimento - b.id_procedimento ||
-        a.id_profissional - b.id_profissional ||
-        a.valor_centavos - b.valor_centavos
-    ));
-}
-
 // Mantém os snapshots de serviços que continuam sendo o mesmo procedimento
 // realizado pelo mesmo profissional. Alterar apenas preço/horário não pode
 // atualizar retroativamente o nome ou a remuneração histórica do serviço.
@@ -459,6 +447,7 @@ router.get('/agendamentos/:id', autenticar, async (req, res) => {
                 DATE_FORMAT(data_devolucao, '%Y-%m-%d %H:%i:%s') AS data_devolucao
              FROM devolucao
              WHERE id_conta = ?
+             AND status IN ('pendente', 'realizada')
              ORDER BY id_devolucao`,
             [agendamento.id_conta]
         );
@@ -774,6 +763,7 @@ router.put('/agendamentos/:id', autenticar, async (req, res) => {
     try {
         const idAgendamento = validarIdParametro(req.params.id);
         const idSalao = req.usuario.id_salao;
+        const confirmacaoDevolucao = req.body?.confirmacao_devolucao;
         const {
             id_cliente,
             data,
@@ -913,41 +903,15 @@ router.put('/agendamentos/:id', autenticar, async (req, res) => {
         let idsProfissionais;
 
         if (possuiDevolucaoPendente) {
-            const [servicosAtuais] = await conexaoDB.execute(
-                `SELECT id_procedimento, id_profissional, nome_procedimento,
-                    valor, percentual_remuneracao
-                 FROM agendamento_servico
-                 WHERE id_agendamento = ?
-                 AND id_salao = ?`,
-                [idAgendamento, idSalao]
-            );
-
-            const servicosIguais = JSON.stringify(normalizarServicos(procedimentosRecebidos)) ===
-                JSON.stringify(normalizarServicos(servicosAtuais));
-            const clienteIgual = Number(id_cliente) === Number(agendamento.id_cliente);
-            const sinalIgual = agendamento.status !== 'nao_iniciado' ||
-                percentualSinalRecebidoPontosBase === percentualSinalAtualPontosBase;
-
-           if (!clienteIgual) {
-                rejeitar(400, 'Não é possível alterar o cliente enquanto houver uma devolução pendente. Registre a devolução para continuar.');
+            if (Number(id_cliente) !== Number(agendamento.id_cliente)) {
+                rejeitar(400, 'Não é possível alterar o cliente enquanto houver uma devolução pendente.');
             }
-
-            if (!servicosIguais) {
-                rejeitar(400, 'Não é possível alterar os procedimentos, profissionais ou valores enquanto houver uma devolução pendente. Registre a devolução para continuar.');
+            if (agendamento.status === 'nao_iniciado' && percentualSinalRecebidoPontosBase !== percentualSinalAtualPontosBase) {
+                rejeitar(400, 'Não é possível alterar o sinal enquanto houver uma devolução pendente.');
             }
+        }
 
-            if (!sinalIgual) {
-                rejeitar(400, 'Não é possível alterar o sinal enquanto houver uma devolução pendente. Registre a devolução para continuar.');
-            }
-
-            procedimentosValidados = servicosAtuais.map(servico => ({
-                id_procedimento: Number(servico.id_procedimento),
-                id_profissional: Number(servico.id_profissional),
-                nome_procedimento: servico.nome_procedimento,
-                valor: Number(servico.valor),
-                percentual_remuneracao: Number(servico.percentual_remuneracao)
-            }));
-        } else {
+        {
             // Um cliente inativo não pode ser associado a um agendamento novo,
             // mas a desativação não deve impedir a edição de um agendamento que
             // já pertence a esse cliente. Só validamos atividade ao trocar o cliente.
@@ -1044,23 +1008,6 @@ router.put('/agendamentos/:id', autenticar, async (req, res) => {
                 profissionaisPorId
             );
         }
-
-        if (possuiDevolucaoPendente) {
-            idsProfissionais = [...new Set(
-                procedimentosValidados.map(item => item.id_profissional)
-            )].sort((a, b) => a - b);
-
-            const profissionaisBloqueados = await bloquearProfissionais(
-                conexaoDB,
-                idSalao,
-                idsProfissionais
-            );
-
-            if (profissionaisBloqueados.length !== idsProfissionais.length) {
-                throw new Error('Um profissional vinculado ao agendamento não foi encontrado.');
-            }
-        }
-
         // A edição e o cadastro adquirem os bloqueios de profissionais na mesma
         // ordem e consultam conflitos depois deles.
         for (const idProfissional of idsProfissionais) {
@@ -1086,31 +1033,26 @@ router.put('/agendamentos/:id', autenticar, async (req, res) => {
             }
         }
 
-        if (possuiDevolucaoPendente) {
-            await conexaoDB.execute(
-                `UPDATE agendamento
-                 SET data = ?, horario_inicio = ?, horario_fim = ?, observacao = ?
-                 WHERE id_agendamento = ? AND id_salao = ?`,
-                [data, horario_inicio, horario_fim, observacao ?? null, idAgendamento, idSalao]
-            );
-
-            await conexaoDB.commit();
-            transacaoIniciada = false;
-
-            return res.status(200).json({
-                mensagem: 'Agendamento atualizado com sucesso.',
-                id_agendamento: idAgendamento,
-                valor_total: Number(agendamento.valor_total),
-                percentual_sinal: Number(agendamento.percentual_sinal),
-                valor_sinal: Number(agendamento.valor_sinal),
-                valor_devolucao: centavosParaDecimal(valorDevolucaoPendenteCentavos)
-            });
-        }
-
         const valorDevolucaoCentavos = Math.max(
             0,
             valorLiquidoRecebidoCentavos - novoValorTotalCentavos
         );
+
+        const confirmacaoValida = confirmacaoDevolucao &&
+            confirmacaoDevolucao.anterior_centavos === valorDevolucaoPendenteCentavos &&
+            confirmacaoDevolucao.novo_centavos === valorDevolucaoCentavos;
+        if (valorDevolucaoPendenteCentavos !== valorDevolucaoCentavos && !confirmacaoValida) {
+            await desfazerTransacao(conexaoDB, transacaoIniciada);
+            transacaoIniciada = false;
+            return res.status(409).json({
+                codigo: 'CONFIRMACAO_DEVOLUCAO_NECESSARIA',
+                mensagem: 'A obrigação de devolução mudou. Confirme os valores antes de salvar.',
+                confirmacao: {
+                    anterior_centavos: valorDevolucaoPendenteCentavos,
+                    novo_centavos: valorDevolucaoCentavos
+                }
+            });
+        }
 
         await conexaoDB.execute(
             `UPDATE agendamento
@@ -1155,7 +1097,35 @@ router.put('/agendamentos/:id', autenticar, async (req, res) => {
             );
         }
 
-        if (valorDevolucaoCentavos > 0) {
+        if (devolucoesPendentes.length > 0) {
+            const [principal, ...duplicadas] = devolucoesPendentes;
+            if (valorDevolucaoCentavos > 0) {
+                await conexaoDB.execute(
+                    `UPDATE devolucao SET valor = ?, data_devolucao = NULL WHERE id_devolucao = ? AND status = 'pendente'`,
+                    [centavosParaDecimal(valorDevolucaoCentavos), principal.id_devolucao]
+                );
+                if (duplicadas.length > 0) {
+                    await conexaoDB.execute(
+                        `DELETE FROM devolucao WHERE id_conta = ? AND status = 'pendente' AND id_devolucao <> ?`,
+                        [conta.id_conta, principal.id_devolucao]
+                    );
+                }
+            } else {
+                await conexaoDB.execute(
+                    `DELETE FROM devolucao WHERE id_conta = ? AND status = 'pendente'`,
+                    [conta.id_conta]
+                );
+            }
+            await conexaoDB.execute(
+                `UPDATE conta SET status = ? WHERE id_conta = ?`,
+                [
+                    valorDevolucaoCentavos > 0
+                        ? 'devolucao_pendente'
+                        : montarStatusConta(totalRecebidoCentavos, totalDevolvidoCentavos, novoValorTotalCentavos),
+                    conta.id_conta
+                ]
+            );
+        } else if (valorDevolucaoCentavos > 0) {
             await conexaoDB.execute(
                 `INSERT INTO devolucao (id_conta, valor, status)
                  VALUES (?, ?, 'pendente')`,
@@ -1712,6 +1682,10 @@ router.patch('/devolucoes/:id/realizar', autenticar, async (req, res) => {
 
         const agendamento = agendamentos[0];
 
+        if (agendamento.status !== 'concluido' && agendamento.status !== 'cancelado') {
+            rejeitar(400, 'A devolução só pode ser realizada após a conclusão ou o cancelamento do agendamento.');
+        }
+
         const [contas] = await conexaoDB.execute(
             `SELECT id_conta
              FROM conta
@@ -1740,6 +1714,9 @@ router.patch('/devolucoes/:id/realizar', autenticar, async (req, res) => {
         if (!devolucaoAtual) rejeitar(404, 'Devolução não encontrada.');
         if (devolucaoAtual.status === 'realizada') {
             rejeitar(400, 'Esta devolução já foi realizada.');
+        }
+        if (devolucaoAtual.status !== 'pendente') {
+            rejeitar(400, 'Esta devolução não está pendente.');
         }
 
         await conexaoDB.execute(

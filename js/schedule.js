@@ -16,6 +16,14 @@
     const createClient = document.getElementById("cliente-agendamento");
     const createProcedures = document.getElementById("lista-procedimentos");
     const createAddProcedure = document.getElementById("adicionar-procedimento");
+    createAddProcedure.addEventListener("click", event => {
+        event.preventDefault();
+        addCreateProcedure().catch(error => tratarErro(
+            createError,
+            error,
+            "Não foi possível adicionar o procedimento."
+        ));
+    });
     const createTotal = document.getElementById("valor-agendamento");
     const createSignalEnabled = document.getElementById("configurar-sinal");
     const createSignalField = document.getElementById("campo-percentual-sinal");
@@ -78,9 +86,10 @@
     const autocompleteControllers = new WeakMap();
 
     class ErroExibivel extends Error {
-        constructor(message) {
+        constructor(message, payload = null) {
             super(message);
             this.name = "ErroExibivel";
+            this.payload = payload;
         }
     }
 
@@ -226,9 +235,7 @@
             const mensagemBackend = typeof data?.mensagem === "string"
                 ? data.mensagem.trim()
                 : "";
-            throw new ErroExibivel(
-                mensagemBackend || "Não foi possível concluir a operação."
-            );
+            throw new ErroExibivel(mensagemBackend || "Não foi possível concluir a operação.", data);
         }
 
         return data;
@@ -259,7 +266,6 @@
 
             state.catalogErrors = results.filter(Boolean);
             state.catalogsReady = state.catalogErrors.length === 0;
-            createAddProcedure.disabled = !state.procedures.length || !state.professionals.length;
             editAddProcedure.disabled = !state.procedures.length || !state.professionals.length;
             return state.catalogsReady;
         })();
@@ -283,7 +289,6 @@
 
         const missing = [
             ["clients", "clientes"],
-            ["procedures", "procedimentos"],
             ["professionals", "profissionais"]
         ].filter(([key]) => state[key].length === 0)
             .map(([, label]) => label);
@@ -812,9 +817,18 @@
         createDate.value = state.selectedDate < localDate() ? localDate() : state.selectedDate;
         createSignalField.hidden = true;
         createSignalPercent.required = false;
-        createAddProcedure.disabled = !state.procedures.length || !state.professionals.length;
         createProcedureItem(createProcedures);
         updateTotals(createProcedures);
+    }
+
+    async function addCreateProcedure() {
+        showMessage(createError, "");
+        const catalogsReady = await carregarCatalogos();
+        if (!catalogsReady || !state.professionals.length) {
+            showCatalogError(createError);
+            return;
+        }
+        createProcedureItem(createProcedures);
     }
 
     async function openCreateModal() {
@@ -1058,9 +1072,9 @@
         editSignalEnabled.disabled = pendingRefund || inProgress || receivedSignal;
         editSignalPercent.disabled = pendingRefund || inProgress || receivedSignal;
         editProcedures.querySelectorAll("select, input, button").forEach(field => {
-            field.disabled = pendingRefund;
+            field.disabled = false;
         });
-        editAddProcedure.hidden = pendingRefund;
+        editAddProcedure.hidden = false;
         editAddProcedure.disabled = !state.procedures.length || !state.professionals.length;
         editSignalField.hidden = !editSignalEnabled.checked;
     }
@@ -1413,7 +1427,7 @@
         }
 
         if (!Number.isInteger(body.id_cliente) || body.id_cliente <= 0) {
-            showMessage(isEdit ? detailsMessage : createError, "Selecione um cliente.");
+            showMessage(isEdit ? detailsMessage : createError, "Selecione um cliente cadastrado.");
             return null;
         }
 
@@ -1457,10 +1471,23 @@
         try {
             const body = await appointmentBody(true);
             if (!body) return;
-            await apiRequest(
-                `/agendamentos/${encodeURIComponent(state.currentDetail.id)}`,
-                { method: "PUT", body }
-            );
+            const path = `/agendamentos/${encodeURIComponent(state.currentDetail.id)}`;
+            try {
+                await apiRequest(path, { method: "PUT", body });
+            } catch (error) {
+                const confirmation = error.payload?.confirmacao;
+                if (error.payload?.codigo !== "CONFIRMACAO_DEVOLUCAO_NECESSARIA" || !confirmation) throw error;
+                const before = formatCurrency(confirmation.anterior_centavos);
+                const after = formatCurrency(confirmation.novo_centavos);
+                const action = confirmation.novo_centavos === 0
+                    ? "A devolução pendente será excluída."
+                    : confirmation.novo_centavos > confirmation.anterior_centavos
+                        ? "O valor da devolução aumentará."
+                        : "O valor da devolução diminuirá.";
+                if (!window.confirm(`Devolução pendente antes: ${before}\nNovo valor: ${after}\n${action}\n\nConfirma salvar a edição?`)) return;
+                body.confirmacao_devolucao = confirmation;
+                await apiRequest(path, { method: "PUT", body });
+            }
             const appointmentId = state.currentDetail.id;
             setOverlayOpen(overlayDetails, false);
             state.editing = false;
@@ -1525,7 +1552,6 @@
     document.getElementById("abrir-modal").addEventListener("click", openCreateModal);
     document.getElementById("fechar-modal").addEventListener("click", closeCreateModal);
     document.getElementById("cancelar-agendamento").addEventListener("click", closeCreateModal);
-    createAddProcedure.addEventListener("click", () => createProcedureItem(createProcedures));
     createSignalEnabled.addEventListener("change", () => updateTotals(createProcedures));
     createSignalPercent.addEventListener("input", () => updateTotals(createProcedures));
     editAddProcedure.addEventListener("click", () => createProcedureItem(editProcedures));
