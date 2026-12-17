@@ -195,6 +195,12 @@
     const listaSaldos = document.getElementById("lista-saldos-pendentes");
     const modeloPendencia = document.getElementById("modelo-pendencia-cliente");
     const totalPendente = document.querySelector("#saldos-pendentes .resumo-secao strong");
+    const listaDevolucoesPendentes = document.getElementById("lista-devolucoes-pendentes");
+    const listaDevolucoesRealizadas = document.getElementById("lista-devolucoes-realizadas");
+
+    const modeloDevolucaoPendente = document.getElementById("modelo-devolucao-pendente");
+    const modeloDevolucaoRealizada = document.getElementById("modelo-devolucao-realizada");
+    const totalDevolucoesPendentes = document.querySelector("#devolucoes-pendentes .resumo-secao strong");
 
     const API_URL = "http://localhost:3000";
 
@@ -239,6 +245,32 @@
         }
     }
 
+    async function carregarDevolucoes() {
+        try {
+            const token = localStorage.getItem("salonManager.token.v1");
+
+            const resposta = await fetch(
+                `${API_URL}/financeiro/devolucoes`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            const dados = await resposta.json();
+
+            if (!resposta.ok) {
+                throw new Error(dados.mensagem || "Erro ao consultar devoluções.");
+            }
+
+            return dados;
+
+        } catch (erro) {
+            console.error("Erro ao carregar devoluções:", erro);
+            throw erro;
+        }
+    }
 
     function formatarMoeda(valor) {
         return Number(valor).toLocaleString("pt-BR", {
@@ -258,6 +290,113 @@
 
     function formatarHorario(horario) {
         return horario ? String(horario).slice(0, 5) : "";
+    }
+
+    // calcula há quantos dias a devolução está aguardando
+    function calcularTempoEspera(data) {
+        const dataCriacao = new Date(data);
+
+        if (Number.isNaN(dataCriacao.getTime())) {
+            return "—";
+        }
+
+        const dias = Math.floor(
+            (Date.now() - dataCriacao.getTime()) / (1000 * 60 * 60 * 24)
+        );
+
+        if (dias <= 0) return "Hoje";
+
+        return dias === 1 ? "1 dia" : `${dias} dias`;
+    }
+
+    function renderizarDevolucoes(dados) {
+        listaDevolucoesPendentes.innerHTML = "";
+        listaDevolucoesRealizadas.innerHTML = "";
+
+        totalDevolucoesPendentes.textContent =
+            formatarMoeda(dados.total_pendente);
+
+        const pendentes = dados.devolucoes.filter(
+            devolucao => devolucao.status === "pendente"
+        );
+
+        const realizadas = dados.devolucoes.filter(
+            devolucao => devolucao.status === "realizada"
+        );
+
+        if (pendentes.length === 0) {
+            listaDevolucoesPendentes.innerHTML = `
+            <p class="estado-lista">
+                Nenhuma devolução pendente.
+            </p>
+        `;
+        }
+
+        if (realizadas.length === 0) {
+            listaDevolucoesRealizadas.innerHTML = `
+            <p class="estado-lista">
+                Nenhuma devolução realizada.
+            </p>
+        `;
+        }
+
+        pendentes.forEach(devolucao => {
+            const elemento = modeloDevolucaoPendente.content.cloneNode(true);
+
+            elemento.querySelector(".nome-cliente-financeiro").textContent =
+                devolucao.nome_cliente;
+
+            elemento.querySelector(".valor-devolucao").textContent =
+                formatarMoeda(devolucao.valor);
+
+            elemento.querySelector(".data-pendencia").textContent =
+                formatarData(devolucao.data_criacao);
+
+            elemento.querySelector(".tempo-espera").textContent =
+                calcularTempoEspera(devolucao.data_criacao);
+
+            listaDevolucoesPendentes.appendChild(elemento);
+        });
+
+        realizadas.forEach(devolucao => {
+            const elemento = modeloDevolucaoRealizada.content.cloneNode(true);
+
+            elemento.querySelector(".nome-cliente-financeiro").textContent =
+                devolucao.nome_cliente;
+
+            elemento.querySelector(".referencia-agendamento").textContent =
+                `${formatarData(devolucao.data_agendamento)} · ${formatarHorario(devolucao.horario_inicio)}`;
+
+            elemento.querySelector(".valor-devolucao").textContent =
+                formatarMoeda(devolucao.valor);
+
+            elemento.querySelector(".data-realizacao").textContent =
+                formatarData(devolucao.data_devolucao);
+
+            listaDevolucoesRealizadas.appendChild(elemento);
+        });
+    }
+
+    async function atualizarListaDevolucoes() {
+        try {
+            const dados = await carregarDevolucoes();
+            renderizarDevolucoes(dados);
+
+        } catch (erro) {
+            console.error("Erro ao atualizar lista de devoluções:", erro);
+
+            listaDevolucoesPendentes.innerHTML = `
+            <p class="estado-lista">
+                Não foi possível carregar as devoluções.
+            </p>
+        `;
+
+            listaDevolucoesRealizadas.innerHTML = `
+            <p class="estado-lista">
+                Não foi possível carregar as devoluções.
+            </p>
+        `;
+        }
     }
 
     function renderizarSaldos(dados) {
@@ -392,6 +531,7 @@
     });
 
     atualizarListaSaldos();
+    atualizarListaDevolucoes();
 
     function atualizarFiltroFormaPagamento() {
         const usarFormaPagamento = tipoMovimentacao.value === "" ||

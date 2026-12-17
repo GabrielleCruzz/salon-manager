@@ -254,4 +254,89 @@ router.get('/financeiro/saldos', autenticar, async (req, res) => {
     }
 });
 
+
+// Retorna as devoluções pendentes e realizadas do salão.
+router.get('/financeiro/devolucoes', autenticar, async (req, res) => {
+    try {
+        const [devolucoes] = await conexao.execute(
+            `SELECT
+                d.id_devolucao,
+                c.id_conta,
+                a.id_agendamento,
+                cl.nome AS nome_cliente,
+                a.data AS data_agendamento,
+                a.horario_inicio,
+                a.horario_fim,
+                d.valor,
+                d.status,
+                d.data_criacao,
+                d.data_devolucao,
+                COALESCE(s.servicos, '') AS servicos
+            FROM devolucao d
+            INNER JOIN conta c
+                ON c.id_conta = d.id_conta
+            INNER JOIN agendamento a
+                ON a.id_agendamento = c.id_agendamento
+            INNER JOIN cliente cl
+                ON cl.id_cliente = a.id_cliente
+                AND cl.id_salao = a.id_salao
+            LEFT JOIN (
+                SELECT
+                    id_salao,
+                    id_agendamento,
+                    GROUP_CONCAT(
+                        nome_procedimento
+                        ORDER BY id_agendamento_servico
+                        SEPARATOR ' • '
+                    ) AS servicos
+                FROM agendamento_servico
+                GROUP BY id_salao, id_agendamento
+            ) s
+                ON s.id_agendamento = a.id_agendamento
+                AND s.id_salao = a.id_salao
+            WHERE a.id_salao = ?
+            ORDER BY
+                CASE
+                    WHEN d.status = 'pendente' THEN 0
+                    ELSE 1
+                END ASC,
+                CASE
+                    WHEN d.status = 'pendente' THEN d.data_criacao
+                END ASC,
+                CASE
+                    WHEN d.status = 'realizada' THEN d.data_devolucao
+                END DESC,
+                d.id_devolucao ASC`,
+            [req.usuario.id_salao]
+        );
+
+        let totalPendenteCentavos = 0;
+
+        const devolucoesFormatadas = devolucoes.map(devolucao => {
+            const valorCentavos = conversaoCentavos(devolucao.valor);
+
+            if (devolucao.status === 'pendente') {
+                totalPendenteCentavos += valorCentavos;
+            }
+
+            return {
+                ...devolucao,
+                valor: conversaoValor(valorCentavos)
+            };
+        });
+
+        return res.json({
+            devolucoes: devolucoesFormatadas,
+            total_pendente: conversaoValor(totalPendenteCentavos)
+        });
+
+    } catch (erro) {
+        console.error('Erro ao consultar devoluções:', erro);
+
+        return res.status(500).json({
+            mensagem: 'Erro ao consultar devoluções.'
+        });
+    }
+});
+
 export default router
