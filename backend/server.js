@@ -7,6 +7,7 @@ import cors from 'cors'; // Permite que o frontend acesse o backend mesmo estand
 import professionalsRoutes from './routes/professionals.js'; 
 import schedulesRoutes from './routes/schedules.js';
 import proceduresRoutes from './routes/procedures.js';
+import financeRoutes from './routes/finance.js';
 
 const app = express();
 
@@ -24,6 +25,7 @@ app.use(clientsRoutes); // registra as rotas de clientes
 app.use(professionalsRoutes); // registra as rotas de profissionais
 app.use(proceduresRoutes); // registra as rotas de procedimentos
 app.use(schedulesRoutes); // registra as rotas de agendamentos
+app.use(financeRoutes); // registra as rotas do financeiro
 
 app.get('/', (req, res) => {
     res.send('API funcionando!');
