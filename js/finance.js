@@ -168,8 +168,8 @@
     function validarPeriodoPersonalizado() {
         fimPersonalizado.setCustomValidity(
             inicioPersonalizado.value &&
-            fimPersonalizado.value &&
-            fimPersonalizado.value < inicioPersonalizado.value
+                fimPersonalizado.value &&
+                fimPersonalizado.value < inicioPersonalizado.value
                 ? "A data final deve ser igual ou posterior à data inicial."
                 : ""
         );
@@ -189,6 +189,137 @@
     const limparFiltros = document.getElementById("limpar-filtros-financeiro");
     const filtrosSaldos = document.getElementById("filtros-saldos-pendentes");
     const limparFiltrosSaldos = document.getElementById("limpar-filtros-saldos");
+    const buscaSaldos = document.getElementById("busca-saldos");
+    const periodoSaldos = document.getElementById("periodo-saldos");
+    const situacaoSaldos = document.getElementById("situacao-saldos");
+    const listaSaldos = document.getElementById("lista-saldos-pendentes");
+    const modeloPendencia = document.getElementById("modelo-pendencia-cliente");
+    const totalPendente = document.querySelector("#saldos-pendentes .resumo-secao strong");
+
+    const API_URL = "http://localhost:3000";
+
+    async function carregarSaldos() {
+        try {
+            const token = localStorage.getItem("salonManager.token.v1");
+
+            const parametros = new URLSearchParams();
+
+            if (buscaSaldos.value.trim()) {
+                parametros.append("busca", buscaSaldos.value.trim());
+            }
+
+            if (periodoSaldos.value) {
+                parametros.append("periodo", periodoSaldos.value);
+            }
+
+            if (situacaoSaldos.value) {
+                parametros.append("situacao", situacaoSaldos.value);
+            }
+
+            const resposta = await fetch(
+                `${API_URL}/financeiro/saldos?${parametros.toString()}`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            const dados = await resposta.json();
+
+            if (!resposta.ok) {
+                throw new Error(dados.mensagem || "Erro ao consultar saldos.");
+            }
+
+            return dados;
+
+        } catch (erro) {
+            console.error("Erro ao carregar saldos pendentes:", erro);
+            throw erro;
+        }
+    }
+
+
+    function formatarMoeda(valor) {
+        return Number(valor).toLocaleString("pt-BR", {
+            style: "currency",
+            currency: "BRL"
+        });
+    }
+
+    function formatarData(data) {
+        if (!data) return "—";
+
+        const dataFormatada = String(data).slice(0, 10);
+        const [ano, mes, dia] = dataFormatada.split("-");
+
+        return `${dia}/${mes}/${ano}`;
+    }
+
+    function formatarHorario(horario) {
+        return horario ? String(horario).slice(0, 5) : "";
+    }
+
+    function renderizarSaldos(dados) {
+        listaSaldos.innerHTML = "";
+
+        totalPendente.textContent = formatarMoeda(dados.total_pendente);
+
+        if (dados.saldos.length === 0) {
+            listaSaldos.innerHTML = `
+            <p class="estado-lista">
+                Nenhuma pendência financeira para exibir.
+            </p>
+        `;
+            return;
+        }
+
+        dados.saldos.forEach(conta => {
+            const elemento = modeloPendencia.content.cloneNode(true);
+
+            elemento.querySelector(".nome-cliente-financeiro").textContent =
+                conta.nome_cliente;
+
+            elemento.querySelector(".situacao-financeira").textContent =
+                conta.status === "parcial" ? "Parcial" : "Pendente";
+
+            elemento.querySelector(".descricao-servicos").textContent =
+                conta.servicos || "Serviços não informados";
+
+            elemento.querySelector(".data-agendamento").textContent =
+                `${formatarData(conta.data_agendamento)} · ${formatarHorario(conta.horario_inicio)}`;
+
+            elemento.querySelector(".ultimo-recebimento").textContent =
+                formatarData(conta.ultimo_recebimento);
+
+            elemento.querySelector(".valor-total-agendamento").textContent =
+                formatarMoeda(conta.valor_total);
+
+            elemento.querySelector(".valor-ja-recebido").textContent =
+                formatarMoeda(conta.total_recebido);
+
+            elemento.querySelector(".saldo-pendente").textContent =
+                formatarMoeda(conta.saldo_pendente);
+
+            listaSaldos.appendChild(elemento);
+        });
+    }
+
+    async function atualizarListaSaldos() {
+        try {
+            const dados = await carregarSaldos();
+            renderizarSaldos(dados);
+
+        } catch (erro) {
+            console.error("Erro ao atualizar lista de saldos:", erro);
+
+            listaSaldos.innerHTML = `
+            <p class="estado-lista">
+                Não foi possível carregar as pendências financeiras.
+            </p>
+        `;
+        }
+    }
 
     function configurarToggleFiltros(buttonId, formId) {
         const button = document.getElementById(buttonId);
@@ -243,9 +374,24 @@
     configurarToggleFiltros("btn-filtros-saldos", "filtros-saldos-pendentes");
     configurarToggleFiltros("btn-filtros-historico", "filtros-historico-financeiro");
 
+    buscaSaldos.addEventListener("input", () => {
+        atualizarListaSaldos();
+    });
+
+    periodoSaldos.addEventListener("change", () => {
+        atualizarListaSaldos();
+    });
+
+    situacaoSaldos.addEventListener("change", () => {
+        atualizarListaSaldos();
+    });
+
     limparFiltrosSaldos.addEventListener("click", () => {
         filtrosSaldos.reset();
+        atualizarListaSaldos();
     });
+
+    atualizarListaSaldos();
 
     function atualizarFiltroFormaPagamento() {
         const usarFormaPagamento = tipoMovimentacao.value === "" ||

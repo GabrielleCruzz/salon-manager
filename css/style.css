@@ -2010,6 +2010,87 @@ header button:hover {
     gap: 0.75rem;
 }
 
+
+/* ---------- Cards de saldos pendentes ---------- */
+
+
+/* ---------- Saldos pendentes ---------- */
+
+#lista-saldos-pendentes {
+    max-height: 420px;
+    overflow-y: auto;
+    padding: 0.25rem 0.5rem 0.25rem 0;
+}
+
+.item-pendencia {
+    padding: 0.85rem 1rem;
+    border: 1px solid #eeeaf2;
+    border-radius: 10px;
+    background: #fcfbfd;
+}
+
+.item-detalhado-cabecalho {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.4rem;
+}
+
+.nome-cliente-financeiro {
+    color: #30283b;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.situacao-financeira {
+    flex-shrink: 0;
+    padding: 0.25rem 0.6rem;
+    border-radius: 20px;
+    background: #fff3df;
+    color: #94631c;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.descricao-servicos {
+    margin: 0 0 0.65rem;
+    color: var(--color-font3);
+    font-size: 0.8rem;
+}
+
+.dados-financeiros {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.dados-financeiros > div {
+    min-width: 0;
+    padding: 0.5rem 0.65rem;
+    border-radius: 7px;
+    background: #f5f2f8;
+}
+
+.dados-financeiros dt {
+    margin-bottom: 0.2rem;
+    color: var(--color-font3);
+    font-size: 0.68rem;
+}
+
+.dados-financeiros dd {
+    margin: 0;
+    color: #30283b;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.dados-financeiros .saldo-pendente {
+    color: #94631c;
+    font-size: 0.9rem;
+}
+
 .estado-lista {
     margin: 0;
     padding: 2.5rem 1rem;
