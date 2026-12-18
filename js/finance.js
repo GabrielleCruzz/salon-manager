@@ -40,7 +40,9 @@
         }
     };
 
-    new Chart(document.getElementById("graficoAtendimentos"), {
+    // Armazena a instância do gráfico de atendimentos concluídos
+    const chartAtendimentos = new Chart(
+        document.getElementById("graficoAtendimentos"), {
         type: "line",
         data: {
             labels: meses,
@@ -59,7 +61,9 @@
         options: opcoesComuns
     });
 
-    new Chart(document.getElementById("graficoRecebimentos"), {
+    // Armazena a instância do gráfico de faturamento líquido
+    const chartFaturamentoLiquido = new Chart(
+        document.getElementById("graficoRecebimentos"), {
         type: "line",
         data: {
             labels: meses,
@@ -106,7 +110,8 @@
     const estadoGraficoPagamentos = document.getElementById("estado-grafico-pagamentos");
     graficoPagamentos.hidden = true;
 
-    new Chart(graficoPagamentos, {
+    // Armazena a instância do gráfico de formas de pagamento
+    const chartPagamentos = new Chart(graficoPagamentos, {
         type: "doughnut",
         data: {
             labels: ["Pix", "Dinheiro", "Cartão de crédito", "Cartão de débito"],
@@ -147,6 +152,9 @@
     const inicioPersonalizado = document.getElementById("periodo-inicio-personalizado");
     const fimPersonalizado = document.getElementById("periodo-fim-personalizado");
 
+    // Botão para aplicar os filtros do resumo financeiro
+    const botaoAplicarFiltrosPeriodo = document.getElementById("aplicar-filtros-periodo");
+
     function atualizarCamposPeriodo() {
         const tipo = tipoPeriodo.value;
         document.getElementById("campo-dia").hidden = tipo !== "dia";
@@ -179,6 +187,200 @@
     inicioPersonalizado.addEventListener("change", validarPeriodoPersonalizado);
     fimPersonalizado.addEventListener("change", validarPeriodoPersonalizado);
     atualizarCamposPeriodo();
+
+
+    // Filtro independente de recebimentos por forma de pagamento
+    const tipoPeriodoPagamentos = document.getElementById("tipo-periodo-pagamentos");
+    const seletorDiaPagamentos = document.getElementById("periodo-dia-pagamentos");
+    const seletorSemanaPagamentos = document.getElementById("periodo-semana-pagamentos");
+    const seletorMesPagamentos = document.getElementById("periodo-mes-pagamentos");
+    const seletorQuinzenaPagamentos = document.getElementById("parte-quinzena-pagamentos");
+    const inicioPersonalizadoPagamentos = document.getElementById("periodo-inicio-personalizado-pagamentos");
+    const fimPersonalizadoPagamentos = document.getElementById("periodo-fim-personalizado-pagamentos");
+
+    // Botão para aplicar os filtros das formas de pagamento
+    const botaoAplicarFiltrosPagamentos = document.getElementById("aplicar-filtros-pagamentos");
+
+    function atualizarCamposPeriodoPagamentos() {
+        const tipo = tipoPeriodoPagamentos.value;
+
+        document.getElementById("campo-dia-pagamentos").hidden = tipo !== "dia";
+        seletorDiaPagamentos.hidden = tipo !== "dia";
+
+        document.getElementById("campo-semana-pagamentos").hidden = tipo !== "semana";
+        seletorSemanaPagamentos.hidden = tipo !== "semana";
+
+        const usarMes = tipo === "mes" || tipo === "quinzena";
+
+        document.getElementById("campo-mes-pagamentos").hidden = !usarMes;
+        seletorMesPagamentos.hidden = !usarMes;
+
+        document.getElementById("campo-parte-quinzena-pagamentos").hidden =
+            tipo !== "quinzena";
+        seletorQuinzenaPagamentos.hidden = tipo !== "quinzena";
+
+        const usarPersonalizado = tipo === "personalizado";
+
+        document.getElementById("campo-inicio-personalizado-pagamentos").hidden =
+            !usarPersonalizado;
+        inicioPersonalizadoPagamentos.hidden = !usarPersonalizado;
+
+        document.getElementById("campo-fim-personalizado-pagamentos").hidden =
+            !usarPersonalizado;
+        fimPersonalizadoPagamentos.hidden = !usarPersonalizado;
+    }
+
+    function validarPeriodoPersonalizadoPagamentos() {
+        fimPersonalizadoPagamentos.setCustomValidity(
+            inicioPersonalizadoPagamentos.value &&
+                fimPersonalizadoPagamentos.value &&
+                fimPersonalizadoPagamentos.value < inicioPersonalizadoPagamentos.value
+                ? "A data final deve ser igual ou posterior à data inicial."
+                : ""
+        );
+    }
+
+    // Define os valores iniciais dos campos
+    const hojePagamentos = new Date();
+
+    const dataHojePagamentos = [
+        hojePagamentos.getFullYear(),
+        String(hojePagamentos.getMonth() + 1).padStart(2, "0"),
+        String(hojePagamentos.getDate()).padStart(2, "0")
+    ].join("-");
+
+    const mesAtualPagamentos = dataHojePagamentos.slice(0, 7);
+
+    const quintaSemanaPagamentos = new Date(Date.UTC(
+        hojePagamentos.getFullYear(),
+        hojePagamentos.getMonth(),
+        hojePagamentos.getDate()
+    ));
+
+    quintaSemanaPagamentos.setUTCDate(
+        quintaSemanaPagamentos.getUTCDate() +
+        4 -
+        (quintaSemanaPagamentos.getUTCDay() || 7)
+    );
+
+    const anoSemanaPagamentos = quintaSemanaPagamentos.getUTCFullYear();
+
+    const inicioAnoPagamentos = new Date(Date.UTC(anoSemanaPagamentos, 0, 1));
+
+    const numeroSemanaPagamentos = Math.ceil(
+        (((quintaSemanaPagamentos - inicioAnoPagamentos) / 86400000) + 1) / 7
+    );
+
+    seletorDiaPagamentos.value = dataHojePagamentos;
+    seletorSemanaPagamentos.value =
+        `${anoSemanaPagamentos}-W${String(numeroSemanaPagamentos).padStart(2, "0")}`;
+    seletorMesPagamentos.value = mesAtualPagamentos;
+    inicioPersonalizadoPagamentos.value = dataHojePagamentos;
+    fimPersonalizadoPagamentos.value = dataHojePagamentos;
+
+    tipoPeriodoPagamentos.addEventListener(
+        "change",
+        atualizarCamposPeriodoPagamentos
+    );
+
+    inicioPersonalizadoPagamentos.addEventListener(
+        "change",
+        validarPeriodoPersonalizadoPagamentos
+    );
+
+    fimPersonalizadoPagamentos.addEventListener(
+        "change",
+        validarPeriodoPersonalizadoPagamentos
+    );
+
+    atualizarCamposPeriodoPagamentos();
+
+    // Converte os filtros selecionados em um intervalo de datas
+    function obterPeriodoSelecionado(
+        tipo,
+        dia,
+        semana,
+        mes,
+        quinzena,
+        inicio,
+        fim
+    ) {
+        if (tipo === "dia") {
+            return {
+                data_inicio: dia,
+                data_fim: dia
+            };
+        }
+
+        if (tipo === "semana") {
+            const [ano, numeroSemana] = semana.split("-W").map(Number);
+
+            const quatroDeJaneiro = new Date(Date.UTC(ano, 0, 4));
+
+            const diaSemana = quatroDeJaneiro.getUTCDay() || 7;
+
+            const segundaSemana = new Date(quatroDeJaneiro);
+
+            segundaSemana.setUTCDate(
+                quatroDeJaneiro.getUTCDate() - diaSemana + 1 +
+                (numeroSemana - 1) * 7
+            );
+
+            const domingoSemana = new Date(segundaSemana);
+
+            domingoSemana.setUTCDate(domingoSemana.getUTCDate() + 6);
+
+            const formatarDataISO = data =>
+                data.toISOString().slice(0, 10);
+
+            return {
+                data_inicio: formatarDataISO(segundaSemana),
+                data_fim: formatarDataISO(domingoSemana)
+            };
+        }
+
+        if (tipo === "mes" || tipo === "quinzena") {
+            const [ano, numeroMes] = mes.split("-").map(Number);
+
+            const ultimoDia = new Date(ano, numeroMes, 0).getDate();
+
+            if (tipo === "mes") {
+                return {
+                    data_inicio: `${mes}-01`,
+                    data_fim: `${mes}-${String(ultimoDia).padStart(2, "0")}`
+                };
+            }
+
+            return quinzena === "primeira"
+                ? {
+                    data_inicio: `${mes}-01`,
+                    data_fim: `${mes}-15`
+                }
+                : {
+                    data_inicio: `${mes}-16`,
+                    data_fim: `${mes}-${String(ultimoDia).padStart(2, "0")}`
+                };
+        }
+
+        if (tipo === "personalizado") {
+            return {
+                data_inicio: inicio,
+                data_fim: fim
+            };
+        }
+
+        return null;
+    }
+
+    // Define os valores iniciais dos campos do resumo financeiro
+    seletorDia.value = dataHojePagamentos;
+    seletorSemana.value = seletorSemanaPagamentos.value;
+    seletorMes.value = mesAtualPagamentos;
+    seletorQuinzena.value =
+        hojePagamentos.getDate() <= 15 ? "primeira" : "segunda";
+
+    inicioPersonalizado.value = dataHojePagamentos;
+    fimPersonalizado.value = dataHojePagamentos;
 
     const formularioHistorico = document.getElementById("filtros-historico-financeiro");
     const tipoMovimentacao = document.getElementById("tipo-movimentacao");
@@ -272,11 +474,217 @@
         }
     }
 
+    // Consulta os dados das análises financeiras na API
+    async function carregarAnalises(ano = anoAtual, periodoIndicadores = null, periodoPagamentos = null) {
+        try {
+            const token = localStorage.getItem("salonManager.token.v1");
+
+            const parametros = new URLSearchParams();
+            parametros.append("ano", ano);
+
+            if (periodoIndicadores) {
+                parametros.append("data_inicio", periodoIndicadores.data_inicio);
+                parametros.append("data_fim", periodoIndicadores.data_fim);
+            }
+
+            if (periodoPagamentos) {
+                parametros.append("pagamentos_data_inicio", periodoPagamentos.data_inicio);
+                parametros.append("pagamentos_data_fim", periodoPagamentos.data_fim);
+            }
+
+            const resposta = await fetch(
+                `${API_URL}/financeiro/analises?${parametros.toString()}`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            const dados = await resposta.json();
+
+            if (!resposta.ok) {
+                throw new Error(dados.mensagem || "Erro ao consultar análises financeiras.");
+            }
+
+            return dados;
+
+        } catch (erro) {
+            console.error("Erro ao carregar análises financeiras:", erro);
+            throw erro;
+        }
+    }
+
+    const indicadoresPeriodo = document.querySelectorAll(
+        ".indicador-periodo strong"
+    );
+
+    // Atualiza os gráficos com os dados retornados pela API
+    async function atualizarGraficosAnalises() {
+        try {
+            const dados = await carregarAnalises(seletoresAno[0].value);
+
+            // Atualiza o gráfico de atendimentos concluídos
+            chartAtendimentos.data.datasets[0].data =
+                dados.graficos.atendimentos_concluidos.map(Number);
+
+            chartAtendimentos.update();
+
+            // Atualiza o gráfico de faturamento líquido
+            chartFaturamentoLiquido.data.datasets[0].data =
+                dados.graficos.faturamento_liquido.map(Number);
+
+            chartFaturamentoLiquido.update();
+
+        } catch (erro) {
+            console.error("Erro ao atualizar gráficos financeiros:", erro);
+        }
+    }
+
+    // Atualiza o gráfico de formas de pagamento conforme o período selecionado
+    async function atualizarGraficoPagamentos() {
+        try {
+            validarPeriodoPersonalizadoPagamentos();
+
+            const periodo = obterPeriodoSelecionado(
+                tipoPeriodoPagamentos.value,
+                seletorDiaPagamentos.value,
+                seletorSemanaPagamentos.value,
+                seletorMesPagamentos.value,
+                seletorQuinzenaPagamentos.value,
+                inicioPersonalizadoPagamentos.value,
+                fimPersonalizadoPagamentos.value
+            );
+
+            const camposPeriodo = {
+                dia: seletorDiaPagamentos,
+                semana: seletorSemanaPagamentos,
+                mes: seletorMesPagamentos,
+                quinzena: seletorMesPagamentos,
+                personalizado: inicioPersonalizadoPagamentos
+            };
+
+            const campoAtivo = camposPeriodo[tipoPeriodoPagamentos.value];
+
+            if (!campoAtivo || !campoAtivo.value) {
+                campoAtivo?.reportValidity();
+                return;
+            }
+
+            if (
+                tipoPeriodoPagamentos.value === "personalizado" &&
+                (!inicioPersonalizadoPagamentos.value ||
+                    !fimPersonalizadoPagamentos.value ||
+                    fimPersonalizadoPagamentos.value < inicioPersonalizadoPagamentos.value)
+            ) {
+                inicioPersonalizadoPagamentos.reportValidity();
+                fimPersonalizadoPagamentos.reportValidity();
+                return;
+            }
+
+            const dados = await carregarAnalises(
+                seletoresAno[0].value,
+                null,
+                periodo
+            );
+
+            const pagamentos = dados.formas_pagamento.valores;
+
+            chartPagamentos.data.datasets[0].data = [
+                Number(pagamentos.pix),
+                Number(pagamentos.dinheiro),
+                Number(pagamentos.cartao_credito),
+                Number(pagamentos.cartao_debito)
+            ];
+
+            chartPagamentos.update();
+
+        } catch (erro) {
+            console.error("Erro ao atualizar gráfico de pagamentos:", erro);
+        }
+    }
+
     function formatarMoeda(valor) {
         return Number(valor).toLocaleString("pt-BR", {
             style: "currency",
             currency: "BRL"
         });
+    }
+
+    function atualizarIndicadoresPeriodo(indicadores) {
+        const valores = [
+            formatarMoeda(indicadores.valor_servicos_realizados),
+            formatarMoeda(indicadores.total_recebido),
+            Number(indicadores.atendimentos_concluidos).toLocaleString("pt-BR"),
+            formatarMoeda(indicadores.total_devolvido),
+            formatarMoeda(indicadores.total_devolucoes_pendentes),
+            formatarMoeda(indicadores.ticket_medio)
+        ];
+
+        if (indicadoresPeriodo.length !== valores.length) {
+            console.error("A quantidade de indicadores no HTML está incorreta.");
+            return;
+        }
+
+        indicadoresPeriodo.forEach((indicador, indice) => {
+            indicador.textContent = valores[indice];
+        });
+    }
+
+    async function atualizarResumoFinanceiro() {
+        try {
+            validarPeriodoPersonalizado();
+
+            const periodo = obterPeriodoSelecionado(
+                tipoPeriodo.value,
+                seletorDia.value,
+                seletorSemana.value,
+                seletorMes.value,
+                seletorQuinzena.value,
+                inicioPersonalizado.value,
+                fimPersonalizado.value
+            );
+
+            const camposPeriodo = {
+                dia: seletorDia,
+                semana: seletorSemana,
+                mes: seletorMes,
+                quinzena: seletorMes,
+                personalizado: inicioPersonalizado
+            };
+
+            const campoAtivo = camposPeriodo[tipoPeriodo.value];
+
+            if (!campoAtivo || !campoAtivo.value) {
+                campoAtivo?.reportValidity();
+                return;
+            }
+
+            if (!periodo) {
+                console.error("Não foi possível obter o período selecionado.");
+                return;
+            }
+
+            if (
+                tipoPeriodo.value === "personalizado" &&
+                (!inicioPersonalizado.value || !fimPersonalizado.value ||
+                    fimPersonalizado.value < inicioPersonalizado.value)
+            ) {
+                inicioPersonalizado.reportValidity();
+                fimPersonalizado.reportValidity();
+                return;
+            }
+
+            const dados = await carregarAnalises(
+                seletoresAno[0].value,
+                periodo
+            );
+
+            atualizarIndicadoresPeriodo(dados.indicadores);
+
+        } catch (erro) {
+            console.error("Erro ao atualizar o resumo financeiro:", erro);
+        }
     }
 
     function formatarData(data) {
@@ -532,6 +940,26 @@
 
     atualizarListaSaldos();
     atualizarListaDevolucoes();
+
+    // Atualiza os gráficos anuais quando o ano mudar
+    seletoresAno[0].addEventListener("change", atualizarGraficosAnalises);
+
+    // Aplica os filtros dos indicadores
+    botaoAplicarFiltrosPeriodo.addEventListener(
+        "click",
+        atualizarResumoFinanceiro
+    );
+
+    // Aplica os filtros das formas de pagamento
+    botaoAplicarFiltrosPagamentos.addEventListener(
+        "click",
+        atualizarGraficoPagamentos
+    );
+
+    // Carrega os dados iniciais
+    atualizarGraficosAnalises();
+    atualizarResumoFinanceiro();
+    atualizarGraficoPagamentos();
 
     function atualizarFiltroFormaPagamento() {
         const usarFormaPagamento = tipoMovimentacao.value === "" ||

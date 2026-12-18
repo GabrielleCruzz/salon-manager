@@ -56,9 +56,8 @@
                 </div>
                 <div class="acoes-cabecalho-financeiro">
                     <div class="container-popover-filtros">
-                        <button class="btn-toggle-filtros" id="btn-filtros-saldos" type="button"
-                            aria-expanded="false" aria-controls="filtros-saldos-pendentes"
-                            aria-label="Mostrar filtros de saldos pendentes">
+                        <button class="btn-toggle-filtros" id="btn-filtros-saldos" type="button" aria-expanded="false"
+                            aria-controls="filtros-saldos-pendentes" aria-label="Mostrar filtros de saldos pendentes">
                             <i class="ti ti-filter" aria-hidden="true"></i>
                         </button>
                         <form class="filtros-lista popover-filtros" id="filtros-saldos-pendentes" hidden>
@@ -215,8 +214,7 @@
                 </div>
                 <label class="seletor-ano" for="ano-analise-financeira">
                     <span>Ano</span>
-                    <select id="ano-analise-financeira"
-                        aria-label="Ano das análises financeiras"></select>
+                    <select id="ano-analise-financeira" aria-label="Ano das análises financeiras"></select>
                 </label>
             </div>
             <div class="cards-f-2">
@@ -235,13 +233,12 @@
                 <article class="grafico-card">
                     <div class="grafico-header">
                         <div>
-                            <h3>Recebimentos efetivos</h3>
-                            <p>Dinheiro recebido por mês</p>
+                            <h3>Faturamento líquido</h3>
+                            <p>Recebimentos menos devoluções por mês</p>
                         </div>
                     </div>
                     <div class="grafico-area">
-                        <canvas id="graficoRecebimentos"
-                            aria-label="Gráfico de recebimentos por mês"></canvas>
+                        <canvas id="graficoRecebimentos" aria-label="Gráfico de recebimentos por mês"></canvas>
                     </div>
                 </article>
             </div>
@@ -273,12 +270,17 @@
                         <option value="primeira">1ª quinzena</option>
                         <option value="segunda">2ª quinzena</option>
                     </select>
-                    <label class="periodo-campo" id="campo-inicio-personalizado"
-                        for="periodo-inicio-personalizado" hidden>Início</label>
+                    <label class="periodo-campo" id="campo-inicio-personalizado" for="periodo-inicio-personalizado"
+                        hidden>Início</label>
                     <input class="periodo-campo" id="periodo-inicio-personalizado" type="date" hidden>
-                    <label class="periodo-campo" id="campo-fim-personalizado"
-                        for="periodo-fim-personalizado" hidden>Fim</label>
+                    <label class="periodo-campo" id="campo-fim-personalizado" for="periodo-fim-personalizado"
+                        hidden>Fim</label>
                     <input class="periodo-campo" id="periodo-fim-personalizado" type="date" hidden>
+
+                    <!-- Botão para aplicar os filtros do resumo financeiro -->
+                    <button class="btn-aplicar-filtros" id="aplicar-filtros-periodo" type="button">
+                        Aplicar filtros
+                    </button>
                 </div>
             </div>
             <div class="indicadores-periodo">
@@ -328,20 +330,61 @@
         </section>
 
         <section class="secao-financeira" id="formas-pagamento" aria-labelledby="titulo-formas-pagamento">
+
             <div class="cabecalho-secao-financeira">
                 <div>
                     <h2 id="titulo-formas-pagamento">Recebimentos por forma de pagamento</h2>
-                    <p>Selecione uma forma para consultar os recebimentos correspondentes.</p>
+                    <p>Selecione um período para consultar os recebimentos.</p>
                 </div>
-                <div class="total-formas-pagamento">
-                    <span>Total recebido acumulado</span>
-                    <strong id="total-recebido-formas">—</strong>
+
+                <div class="acoes-cabecalho-financeiro">
+                    <div class="controles-periodo">
+                        <label for="tipo-periodo-pagamentos">Visualizar por</label>
+                        <select id="tipo-periodo-pagamentos">
+                            <option value="dia">Dia</option>
+                            <option value="semana">Semana</option>
+                            <option value="mes" selected>Mês</option>
+                            <option value="quinzena">Quinzena</option>
+                            <option value="personalizado">Período personalizado</option>
+                        </select>
+
+                        <label class="periodo-campo" id="campo-dia-pagamentos" for="periodo-dia-pagamentos"
+                            hidden>Data</label>
+                        <input class="periodo-campo" id="periodo-dia-pagamentos" type="date" hidden>
+
+                        <label class="periodo-campo" id="campo-semana-pagamentos" for="periodo-semana-pagamentos"
+                            hidden>Semana</label>
+                        <input class="periodo-campo" id="periodo-semana-pagamentos" type="week" hidden>
+
+                        <label class="periodo-campo" id="campo-mes-pagamentos" for="periodo-mes-pagamentos">Mês</label>
+                        <input class="periodo-campo" id="periodo-mes-pagamentos" type="month">
+
+                        <label class="periodo-campo" id="campo-parte-quinzena-pagamentos"
+                            for="parte-quinzena-pagamentos" hidden>Parte</label>
+                        <select class="periodo-campo" id="parte-quinzena-pagamentos" hidden>
+                            <option value="primeira">1ª quinzena</option>
+                            <option value="segunda">2ª quinzena</option>
+                        </select>
+
+                        <label class="periodo-campo" id="campo-inicio-personalizado-pagamentos"
+                            for="periodo-inicio-personalizado-pagamentos" hidden>Início</label>
+                        <input class="periodo-campo" id="periodo-inicio-personalizado-pagamentos" type="date" hidden>
+
+                        <label class="periodo-campo" id="campo-fim-personalizado-pagamentos"
+                            for="periodo-fim-personalizado-pagamentos" hidden>Fim</label>
+                        <input class="periodo-campo" id="periodo-fim-personalizado-pagamentos" type="date" hidden>
+
+                        <!-- Botão para aplicar o período das formas de pagamento -->
+                        <button class="btn-aplicar-filtros" id="aplicar-filtros-pagamentos" type="button">
+                            Aplicar filtros
+                        </button>
+                    </div>
                 </div>
             </div>
+
             <div class="conteudo-formas-pagamento">
                 <div class="grafico-pagamentos-area">
-                    <canvas id="graficoPagamentos"
-                        aria-label="Gráfico de recebimentos por forma de pagamento"></canvas>
+                    <canvas id="graficoPagamentos" aria-label="Gráfico de recebimentos por forma de pagamento"></canvas>
                     <p class="estado-grafico" id="estado-grafico-pagamentos">Sem dados para exibir.</p>
                 </div>
                 <div class="legenda-pagamentos" aria-label="Formas de pagamento">
@@ -367,6 +410,10 @@
                     </button>
                 </div>
             </div>
+            <div class="total-formas-pagamento">
+                <span>Total recebido no período</span>
+                <strong id="total-recebido-formas">—</strong>
+            </div>
         </section>
 
         <section class="secao-financeira historico-financeiro-pagina" id="historico-financeiro"
@@ -383,8 +430,8 @@
                             aria-label="Mostrar filtros do histórico financeiro">
                             <i class="ti ti-filter" aria-hidden="true"></i>
                         </button>
-                        <form class="filtros-historico-financeiro popover-filtros"
-                            id="filtros-historico-financeiro" hidden>
+                        <form class="filtros-historico-financeiro popover-filtros" id="filtros-historico-financeiro"
+                            hidden>
                             <div class="campo-filtro campo-filtro-busca">
                                 <label for="busca-historico-cliente">Cliente</label>
                                 <input id="busca-historico-cliente" type="search" placeholder="Nome da cliente">

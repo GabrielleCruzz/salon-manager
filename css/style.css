@@ -1708,6 +1708,7 @@ header button:hover {
     background: white;
     color: var(--color-font4);
     font: inherit;
+    font-size: 13px;
 }
 
 .seletor-ano select:focus,
@@ -2286,6 +2287,31 @@ header button:hover {
     color: var(--gr2);
     font: inherit;
     cursor: pointer;
+}
+
+/* Botões para aplicar os filtros financeiros */
+.btn-aplicar-filtros {
+    min-height: 2.5rem;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid var(--linha2);
+    border-radius: 9px;
+    background: white;
+    color: var(--gr2);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-aplicar-filtros:hover {
+    background: #f8f5fc;
+    border-color: #b89ad9;
+}
+
+.btn-aplicar-filtros:focus-visible {
+    outline: none;
+    border-color: #b89ad9;
+    box-shadow: var(--sombra-busca);
 }
 
 .tabela-financeira-wrapper {
