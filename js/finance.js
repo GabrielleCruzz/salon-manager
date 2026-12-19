@@ -403,8 +403,43 @@
     const modeloDevolucaoPendente = document.getElementById("modelo-devolucao-pendente");
     const modeloDevolucaoRealizada = document.getElementById("modelo-devolucao-realizada");
     const totalDevolucoesPendentes = document.querySelector("#devolucoes-pendentes .resumo-secao strong");
+    const totalRecebidoAcumulado = document.getElementById("total-recebido-acumulado");
+    const saldoPendenteAcumulado = document.getElementById("saldo-pendente-acumulado");
+    const devolucoesPendentesAcumulado = document.getElementById("devolucoes-pendentes-acumulado");
 
     const API_URL = "http://localhost:3000";
+
+    async function atualizarCardsAcumulados() {
+        try {
+            const token = localStorage.getItem("salonManager.token.v1");
+
+            const resposta = await fetch(`${API_URL}/financeiro/resumo`, {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            });
+
+            const dados = await resposta.json();
+
+            if (!resposta.ok) {
+                throw new Error(
+                    dados.mensagem || "Erro ao consultar resumo financeiro."
+                );
+            }
+
+            totalRecebidoAcumulado.textContent =
+                formatarMoeda(dados.total_recebido);
+
+            saldoPendenteAcumulado.textContent =
+                formatarMoeda(dados.saldo_pendente);
+
+        } catch (erro) {
+            console.error("Erro ao atualizar cards acumulados:", erro);
+
+            totalRecebidoAcumulado.textContent = "—";
+            saldoPendenteAcumulado.textContent = "—";
+        }
+    }
 
     async function carregarSaldos() {
         try {
@@ -721,8 +756,8 @@
         listaDevolucoesPendentes.innerHTML = "";
         listaDevolucoesRealizadas.innerHTML = "";
 
-        totalDevolucoesPendentes.textContent =
-            formatarMoeda(dados.total_pendente);
+        totalDevolucoesPendentes.textContent = formatarMoeda(dados.total_pendente);
+        devolucoesPendentesAcumulado.textContent = formatarMoeda(dados.total_pendente);
 
         const pendentes = dados.devolucoes.filter(
             devolucao => devolucao.status === "pendente"
@@ -938,6 +973,7 @@
         atualizarListaSaldos();
     });
 
+    atualizarCardsAcumulados();
     atualizarListaSaldos();
     atualizarListaDevolucoes();
 
