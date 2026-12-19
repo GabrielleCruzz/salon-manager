@@ -1117,15 +1117,8 @@
         "filtros-historico-financeiro"
     );
 
-    buscaSaldos.addEventListener("input", () => {
-        atualizarListaSaldos();
-    });
-
-    periodoSaldos.addEventListener("change", () => {
-        atualizarListaSaldos();
-    });
-
-    situacaoSaldos.addEventListener("change", () => {
+    filtrosSaldos.addEventListener("submit", (evento) => {
+        evento.preventDefault();
         atualizarListaSaldos();
     });
 
