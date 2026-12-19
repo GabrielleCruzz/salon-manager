@@ -2172,6 +2172,10 @@ header button:hover {
     font-size: 0.85rem;
 }
 
+.estado-grafico[hidden] {
+    display: none;
+}
+
 .legenda-pagamentos {
     display: flex;
     flex-direction: column;

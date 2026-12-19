@@ -108,6 +108,16 @@
 
     const graficoPagamentos = document.getElementById("graficoPagamentos");
     const estadoGraficoPagamentos = document.getElementById("estado-grafico-pagamentos");
+
+    const valoresFormasPagamento = {
+        pix: document.querySelector('[data-payment-filter="pix"] strong'),
+        dinheiro: document.querySelector('[data-payment-filter="dinheiro"] strong'),
+        cartao_credito: document.querySelector('[data-payment-filter="cartao_credito"] strong'),
+        cartao_debito: document.querySelector('[data-payment-filter="cartao_debito"] strong')
+    };
+
+    const totalRecebidoFormas = document.getElementById("total-recebido-formas");
+
     graficoPagamentos.hidden = true;
 
     // Armazena a instância do gráfico de formas de pagamento
@@ -625,6 +635,14 @@
 
             const pagamentos = dados.formas_pagamento.valores;
 
+            Object.entries(valoresFormasPagamento).forEach(([forma, elemento]) => {
+                elemento.textContent = formatarMoeda(pagamentos[forma] ?? 0);
+            });
+
+            totalRecebidoFormas.textContent = formatarMoeda(
+                dados.formas_pagamento.total_recebido
+            );
+
             chartPagamentos.data.datasets[0].data = [
                 Number(pagamentos.pix),
                 Number(pagamentos.dinheiro),
@@ -633,6 +651,12 @@
             ];
 
             chartPagamentos.update();
+            const possuiDados = chartPagamentos.data.datasets[0].data.some(
+                valor => valor > 0
+            );
+
+            graficoPagamentos.hidden = !possuiDados;
+            estadoGraficoPagamentos.hidden = possuiDados;
 
         } catch (erro) {
             console.error("Erro ao atualizar gráfico de pagamentos:", erro);
