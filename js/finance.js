@@ -393,6 +393,7 @@
     fimPersonalizado.value = dataHojePagamentos;
 
     const formularioHistorico = document.getElementById("filtros-historico-financeiro");
+    const listaMovimentacoes = document.getElementById("lista-movimentacoes-financeiras");
     const tipoMovimentacao = document.getElementById("tipo-movimentacao");
     const formaPagamento = document.getElementById("forma-pagamento-financeiro");
     const dataInicial = document.getElementById("data-inicial-financeiro");
@@ -516,6 +517,137 @@
         } catch (erro) {
             console.error("Erro ao carregar devoluções:", erro);
             throw erro;
+        }
+    }
+
+    async function carregarMovimentacoes() {
+        try {
+            const token = localStorage.getItem("salonManager.token.v1");
+
+            const parametros = new URLSearchParams();
+
+            const filtros = [
+                ["cliente", buscaHistoricoCliente.value.trim()],
+                ["data_inicio", dataInicial.value],
+                ["data_fim", dataFinal.value],
+                ["tipo", tipoMovimentacao.value],
+                ["forma_pagamento", formaPagamento.value],
+            ];
+
+            filtros.forEach(([nome, valor]) => {
+                if (valor) parametros.set(nome, valor);
+            });
+
+            const resposta = await fetch(
+                `${API_URL}/financeiro/movimentacoes?${parametros.toString()}`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            const dados = await resposta.json();
+
+            if (!resposta.ok) {
+                throw new Error(dados.mensagem || "Erro ao consultar movimentações.");
+            }
+
+            return dados;
+
+        } catch (erro) {
+            console.error("Erro ao carregar movimentações:", erro);
+            throw erro;
+        }
+    }
+
+    function renderizarMovimentacoes(dados) {
+        listaMovimentacoes.innerHTML = "";
+
+        if (!dados.movimentacoes || dados.movimentacoes.length === 0) {
+            const linha = document.createElement("tr");
+            const celula = document.createElement("td");
+
+            celula.colSpan = 5;
+            celula.classList.add("estado-tabela-financeira");
+            celula.textContent = "Nenhuma movimentação financeira para exibir.";
+
+            linha.appendChild(celula);
+            listaMovimentacoes.appendChild(linha);
+
+            return;
+        }
+
+        const formatadorData = new Intl.DateTimeFormat("pt-BR", {
+            dateStyle: "short",
+            timeStyle: "short"
+        });
+
+        const formatadorMoeda = new Intl.NumberFormat("pt-BR", {
+            style: "currency",
+            currency: "BRL"
+        });
+
+        const formasPagamento = {
+            pix: "Pix",
+            dinheiro: "Dinheiro",
+            cartao_credito: "Cartão de crédito",
+            cartao_debito: "Cartão de débito"
+        };
+
+        dados.movimentacoes.forEach(movimentacao => {
+            const linha = document.createElement("tr");
+
+            const data = formatadorData.format(
+                new Date(movimentacao.data_movimentacao)
+            );
+
+            const valor = formatadorMoeda.format(
+                Number(movimentacao.valor)
+            );
+
+            const valores = [
+                data,
+                movimentacao.cliente,
+                movimentacao.tipo === "devolucao" ? "Devolução" : "Recebimento",
+                movimentacao.tipo === "devolucao"
+                    ? "—"
+                    : formasPagamento[movimentacao.forma_pagamento] || "—",
+                movimentacao.tipo === "devolucao" ? `- ${valor}` : valor
+            ];
+
+            valores.forEach(valorCelula => {
+                const celula = document.createElement("td");
+                celula.textContent = valorCelula;
+                linha.appendChild(celula);
+            });
+
+            listaMovimentacoes.appendChild(linha);
+        });
+    }
+
+    async function atualizarListaMovimentacoes() {
+        try {
+            const dados = await carregarMovimentacoes();
+
+            renderizarMovimentacoes(dados);
+            return true;
+
+        } catch (erro) {
+            console.error("Erro ao atualizar histórico financeiro:", erro);
+
+            listaMovimentacoes.innerHTML = "";
+
+            const linha = document.createElement("tr");
+            const celula = document.createElement("td");
+
+            celula.colSpan = 5;
+            celula.classList.add("estado-tabela-financeira");
+            celula.textContent = "Não foi possível carregar as movimentações.";
+
+            linha.appendChild(celula);
+            listaMovimentacoes.appendChild(linha);
+            return false;
         }
     }
 
@@ -975,10 +1107,15 @@
                 button.focus();
             }
         });
+
+        return fecharFiltros;
     }
 
     configurarToggleFiltros("btn-filtros-saldos", "filtros-saldos-pendentes");
-    configurarToggleFiltros("btn-filtros-historico", "filtros-historico-financeiro");
+    const fecharFiltrosHistorico = configurarToggleFiltros(
+        "btn-filtros-historico",
+        "filtros-historico-financeiro"
+    );
 
     buscaSaldos.addEventListener("input", () => {
         atualizarListaSaldos();
@@ -1000,6 +1137,7 @@
     atualizarCardsAcumulados();
     atualizarListaSaldos();
     atualizarListaDevolucoes();
+    atualizarListaMovimentacoes();
 
     // Atualiza os gráficos anuais quando o ano mudar
     seletoresAno[0].addEventListener("change", atualizarGraficosAnalises);
@@ -1030,25 +1168,36 @@
     }
 
     function validarPeriodoHistorico() {
-        dataFinal.setCustomValidity(
-            dataInicial.value && dataFinal.value && dataFinal.value < dataInicial.value
-                ? "A data final deve ser igual ou posterior à data inicial."
-                : ""
-        );
+        dataInicial.setCustomValidity("");
+        dataFinal.setCustomValidity("");
+
+        if (dataInicial.value && !dataFinal.value) {
+            dataFinal.setCustomValidity("Informe a data final para completar o período.");
+        } else if (!dataInicial.value && dataFinal.value) {
+            dataInicial.setCustomValidity("Informe a data inicial para completar o período.");
+        } else if (dataFinal.value < dataInicial.value) {
+            dataFinal.setCustomValidity("A data final não pode ser anterior à data inicial.");
+        }
     }
 
     tipoMovimentacao.addEventListener("change", atualizarFiltroFormaPagamento);
-    dataInicial.addEventListener("change", validarPeriodoHistorico);
-    dataFinal.addEventListener("change", validarPeriodoHistorico);
-    formularioHistorico.addEventListener("submit", event => {
+    dataInicial.addEventListener("input", validarPeriodoHistorico);
+    dataFinal.addEventListener("input", validarPeriodoHistorico);
+    formularioHistorico.addEventListener("submit", async event => {
         event.preventDefault();
         validarPeriodoHistorico();
-        formularioHistorico.reportValidity();
+        if (!formularioHistorico.reportValidity()) return;
+
+        if (await atualizarListaMovimentacoes()) {
+            fecharFiltrosHistorico();
+        }
     });
-    limparFiltros.addEventListener("click", () => {
+    limparFiltros.addEventListener("click", async () => {
         formularioHistorico.reset();
+        dataInicial.setCustomValidity("");
         dataFinal.setCustomValidity("");
         atualizarFiltroFormaPagamento();
+        await atualizarListaMovimentacoes();
     });
 
     document.querySelectorAll("[data-payment-filter]").forEach(button => {

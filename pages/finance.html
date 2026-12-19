@@ -436,6 +436,16 @@
                                 <label for="busca-historico-cliente">Cliente</label>
                                 <input id="busca-historico-cliente" type="search" placeholder="Nome da cliente">
                             </div>
+                            <div class="campo-filtro campo-filtro-forma-pagamento">
+                                <label for="forma-pagamento-financeiro">Forma de pagamento</label>
+                                <select id="forma-pagamento-financeiro">
+                                    <option value="">Todas</option>
+                                    <option value="pix">Pix</option>
+                                    <option value="dinheiro">Dinheiro</option>
+                                    <option value="cartao_credito">Cartão de crédito</option>
+                                    <option value="cartao_debito">Cartão de débito</option>
+                                </select>
+                            </div>
                             <div class="campo-filtro">
                                 <label for="data-inicial-financeiro">Data inicial</label>
                                 <input id="data-inicial-financeiro" type="date">
@@ -449,32 +459,17 @@
                                 <select id="tipo-movimentacao">
                                     <option value="">Todos</option>
                                     <option value="recebimento">Recebimento</option>
-                                    <option value="sinal">Sinal</option>
                                     <option value="devolucao">Devolução</option>
                                 </select>
                             </div>
-                            <div class="campo-filtro">
-                                <label for="forma-pagamento-financeiro">Forma de pagamento</label>
-                                <select id="forma-pagamento-financeiro">
-                                    <option value="">Todas</option>
-                                    <option value="pix">Pix</option>
-                                    <option value="dinheiro">Dinheiro</option>
-                                    <option value="cartao_credito">Cartão de crédito</option>
-                                    <option value="cartao_debito">Cartão de débito</option>
-                                </select>
+                            <div class="acoes-filtros-historico">
+                                <button class="btn-limpar-filtros" id="limpar-filtros-financeiro" type="button">
+                                    Limpar filtros
+                                </button>
+                                <button class="btn-aplicar-filtros" id="aplicar-filtros-historico" type="submit">
+                                    Aplicar filtros
+                                </button>
                             </div>
-                            <div class="campo-filtro">
-                                <label for="situacao-movimentacao">Situação</label>
-                                <select id="situacao-movimentacao">
-                                    <option value="">Todas</option>
-                                    <option value="registrado">Registrado</option>
-                                    <option value="pendente">Pendente</option>
-                                    <option value="realizada">Realizada</option>
-                                </select>
-                            </div>
-                            <button class="btn-limpar-filtros" id="limpar-filtros-financeiro" type="button">
-                                Limpar filtros
-                            </button>
                         </form>
                     </div>
                 </div>
@@ -487,17 +482,14 @@
                         <tr>
                             <th scope="col">Data e horário</th>
                             <th scope="col">Cliente</th>
-                            <th scope="col">Tipo</th>
-                            <th scope="col">Descrição</th>
-                            <th scope="col">Agendamento</th>
+                            <th scope="col">Movimentação</th>
                             <th scope="col">Forma de pagamento</th>
                             <th scope="col" class="valor-coluna">Valor</th>
-                            <th scope="col">Situação</th>
                         </tr>
                     </thead>
                     <tbody id="lista-movimentacoes-financeiras">
                         <tr>
-                            <td colspan="8" class="estado-tabela-financeira">
+                            <td colspan="5" class="estado-tabela-financeira">
                                 Nenhuma movimentação financeira para exibir.
                             </td>
                         </tr>

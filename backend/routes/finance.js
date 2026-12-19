@@ -340,6 +340,29 @@ router.get('/financeiro/devolucoes', autenticar, async (req, res) => {
     }
 });
 
+// Valida se uma data existe e está no formato AAAA-MM-DD
+function dataValida(data) {
+    if (
+        typeof data !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(data)
+    ) {
+        return false;
+    }
+
+    const dataConvertida = new Date(`${data}T00:00:00.000Z`);
+
+    if (Number.isNaN(dataConvertida.getTime())) {
+        return false;
+    }
+
+    const [anoData, mes, dia] = data.split('-').map(Number);
+
+    return (
+        dataConvertida.getUTCFullYear() === anoData &&
+        dataConvertida.getUTCMonth() === mes - 1 &&
+        dataConvertida.getUTCDate() === dia
+    );
+}
 
 // Busca dados para os gráficos de análises financeiras e comportamento dos filtros
 router.get('/financeiro/analises', autenticar, async (req, res) => {
@@ -391,30 +414,6 @@ router.get('/financeiro/analises', autenticar, async (req, res) => {
 
         const dataInicio = temDataInicio ? data_inicio : dataHoje;
         const dataFim = temDataFim ? data_fim : dataHoje;
-
-        // Valida se uma data existe e está no formato AAAA-MM-DD
-        function dataValida(data) {
-            if (
-                typeof data !== 'string' ||
-                !/^\d{4}-\d{2}-\d{2}$/.test(data)
-            ) {
-                return false;
-            }
-
-            const dataConvertida = new Date(`${data}T00:00:00.000Z`);
-
-            if (Number.isNaN(dataConvertida.getTime())) {
-                return false;
-            }
-
-            const [anoData, mes, dia] = data.split('-').map(Number);
-
-            return (
-                dataConvertida.getUTCFullYear() === anoData &&
-                dataConvertida.getUTCMonth() === mes - 1 &&
-                dataConvertida.getUTCDate() === dia
-            );
-        }
 
         // Validação do período do gráfico de formas de pagamento
         const temDataInicioPagamentos = pagamentos_data_inicio !== undefined;
@@ -762,4 +761,212 @@ router.get('/financeiro/analises', autenticar, async (req, res) => {
     }
 });
 
-export default router
+router.get('/financeiro/movimentacoes', autenticar, async (req, res) => {
+    try {
+        const {
+            cliente,
+            data_inicio,
+            data_fim,
+            tipo,
+            forma_pagamento,
+            situacao
+        } = req.query;
+
+        const tiposPermitidos = ['recebimento', 'sinal', 'devolucao'];
+
+        if (tipo && !tiposPermitidos.includes(tipo)) {
+            return res.status(400).json({
+                mensagem: 'Tipo de movimentação inválido.'
+            });
+        }
+
+        const formasPagamentoPermitidas = ['pix', 'dinheiro', 'cartao_credito', 'cartao_debito'];
+
+        if (forma_pagamento && !formasPagamentoPermitidas.includes(forma_pagamento)) {
+            return res.status(400).json({
+                mensagem: 'Forma de pagamento inválida.'
+            });
+        }
+
+        const situacoesPermitidas = ['registrado', 'pendente', 'realizada'];
+
+        if (situacao && !situacoesPermitidas.includes(situacao)) {
+            return res.status(400).json({
+                mensagem: 'Situação inválida.'
+            });
+        }
+
+        if ((tipo === 'devolucao') && forma_pagamento) {
+            return res.status(400).json({
+                mensagem: 'Devolução não deve ter forma de pagamento.'
+            });
+        }
+
+        if ((data_inicio && !data_fim) || (!data_inicio && data_fim)) {
+            return res.status(400).json({
+                mensagem: 'Informe as duas datas do período.'
+            });
+        }
+
+        const inicioValido = dataValida(data_inicio);
+
+        if (data_inicio && !inicioValido) {
+            return res.status(400).json({
+                mensagem: 'Data de início inválida.'
+            });
+        }
+
+        const fimValido = dataValida(data_fim);
+
+        if (data_fim && !fimValido) {
+            return res.status(400).json({
+                mensagem: 'Data de fim inválida.'
+            });
+        }
+
+        // se as duas datas forem informadas e a de fim for anterior que a de início
+        if (data_inicio && data_fim && data_fim < data_inicio) {
+            return res.status(400).json({
+                mensagem: 'A data final não pode ser anterior à data inicial.'
+            });
+        }
+
+        const condicoes = [];
+        const parametros = [];
+
+        if (cliente !== undefined && typeof cliente !== 'string') {
+            return res.status(400).json({
+                mensagem: 'Nome do cliente inválido.'
+            });
+        }
+
+        const clienteNormalizado = cliente?.trim();
+
+        if (clienteNormalizado) {
+            condicoes.push('mov.cliente LIKE ?');
+            parametros.push(`%${clienteNormalizado}%`);
+        }
+
+        if (data_inicio) {
+            condicoes.push('mov.data_movimentacao >= ?');
+            parametros.push(data_inicio);
+        }
+
+        if (data_fim) {
+            condicoes.push('mov.data_movimentacao < DATE_ADD(?, INTERVAL 1 DAY)');
+            parametros.push(data_fim);
+        }
+
+        if (tipo) {
+            condicoes.push('mov.tipo = ?');
+            parametros.push(tipo);
+        }
+
+        if (forma_pagamento) {
+            condicoes.push('mov.forma_pagamento = ?');
+            parametros.push(forma_pagamento);
+        }
+
+        if (situacao) {
+            condicoes.push('mov.situacao = ?');
+            parametros.push(situacao);
+        }
+
+        const sql = `
+            SELECT *
+            FROM (
+                SELECT
+                    r.data_recebimento AS data_movimentacao,
+                    c.nome AS cliente,
+
+                    CASE
+                        WHEN r.tipo = 'pagamento' THEN 'recebimento'
+                        ELSE r.tipo
+                    END AS tipo,
+
+                    CASE
+                        WHEN r.tipo = 'sinal' THEN 'Sinal'
+                        ELSE 'Pagamento'
+                    END AS descricao,
+
+                    a.id_agendamento AS id_agendamento,
+                    r.forma_pagamento AS forma_pagamento,
+                    r.valor AS valor,
+                    'registrado' AS situacao
+
+                FROM recebimento r
+
+                INNER JOIN conta co
+                    ON co.id_conta = r.id_conta
+
+                INNER JOIN agendamento a
+                    ON a.id_agendamento = co.id_agendamento
+
+                INNER JOIN cliente c
+                    ON c.id_cliente = a.id_cliente
+                    AND c.id_salao = a.id_salao
+
+                WHERE a.id_salao = ?
+
+                UNION ALL
+
+                SELECT
+                    CASE
+                        WHEN d.status = 'realizada' THEN d.data_devolucao
+                        ELSE d.data_criacao
+                    END AS data_movimentacao,
+
+                    c.nome AS cliente,
+                    'devolucao' AS tipo,
+                    'Devolução' AS descricao,
+                    a.id_agendamento AS id_agendamento,
+                    NULL AS forma_pagamento,
+                    d.valor AS valor,
+                    d.status AS situacao
+
+                FROM devolucao d
+
+                INNER JOIN conta co
+                    ON co.id_conta = d.id_conta
+
+                INNER JOIN agendamento a
+                    ON a.id_agendamento = co.id_agendamento
+
+                INNER JOIN cliente c
+                    ON c.id_cliente = a.id_cliente
+                    AND c.id_salao = a.id_salao
+
+                WHERE a.id_salao = ?
+                
+                ) AS mov
+
+                ${condicoes.length ? `WHERE ${condicoes.join(' AND ')}` : ''}
+
+                ORDER BY mov.data_movimentacao DESC 
+            `;
+
+        const parametrosConsulta = [
+            req.usuario.id_salao,
+            req.usuario.id_salao,
+            ...parametros
+        ];
+
+        const [movimentacoes] = await conexao.execute(
+            sql,
+            parametrosConsulta
+        );
+
+        return res.json({
+            movimentacoes
+        });
+
+    } catch (erro) {
+        console.error('Erro ao consultar movimentações financeiras:', erro);
+
+        return res.status(500).json({
+            mensagem: 'Erro ao consultar movimentações financeiras.'
+        });
+    }
+});
+
+export default router;

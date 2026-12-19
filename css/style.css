@@ -1983,8 +1983,11 @@ header button:hover {
     grid-column: 1 / -1;
 }
 
-.popover-filtros .btn-limpar-filtros {
+.popover-filtros .acoes-filtros-historico {
     grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
 }
 
 .popover-filtros::before {
@@ -2243,8 +2246,17 @@ header button:hover {
 }
 
 .filtros-historico-financeiro.popover-filtros {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     width: min(42rem, calc(100vw - 2rem));
+}
+
+.filtros-historico-financeiro.popover-filtros > .campo-filtro {
+    grid-column: span 2;
+}
+
+.filtros-historico-financeiro.popover-filtros > .campo-filtro-busca,
+.filtros-historico-financeiro.popover-filtros > .campo-filtro-forma-pagamento {
+    grid-column: span 3;
 }
 
 .campo-filtro {
@@ -2291,6 +2303,7 @@ header button:hover {
     color: var(--gr2);
     font: inherit;
     cursor: pointer;
+    font-size: 13px;
 }
 
 /* Botões para aplicar os filtros financeiros */
@@ -2335,6 +2348,25 @@ header button:hover {
     border-bottom: 1px solid #eeeaf2;
     text-align: left;
     vertical-align: middle;
+}
+
+#historico-financeiro .tabela-financeira th:nth-child(1),
+#historico-financeiro .tabela-financeira td:nth-child(1) {
+    text-align: left;
+}
+
+#historico-financeiro .tabela-financeira th:nth-child(2),
+#historico-financeiro .tabela-financeira td:nth-child(2),
+#historico-financeiro .tabela-financeira th:nth-child(3),
+#historico-financeiro .tabela-financeira td:nth-child(3),
+#historico-financeiro .tabela-financeira th:nth-child(4),
+#historico-financeiro .tabela-financeira td:nth-child(4) {
+    text-align: center;
+}
+
+#historico-financeiro .tabela-financeira th:nth-child(5),
+#historico-financeiro .tabela-financeira td:nth-child(5) {
+    text-align: right;
 }
 
 .tabela-financeira th {
@@ -2599,6 +2631,10 @@ header button:hover {
         grid-template-columns: 1fr;
     }
 
+    .filtros-historico-financeiro.popover-filtros > .campo-filtro {
+        grid-column: 1 / -1;
+    }
+
     .popover-filtros .campo-filtro-busca {
         grid-column: auto;
     }
@@ -2609,6 +2645,11 @@ header button:hover {
 
     .btn-limpar-filtros {
         width: 100%;
+    }
+
+    .acoes-filtros-historico > button {
+        flex: 1;
+        width: auto;
     }
 
     .aviso-dados {
