@@ -26,9 +26,6 @@
                 <p class="nome-page">Painel</p>
                 <p class="data" id="data">Data</p>
             </div>
-            <div>
-                <button id="abrir-modal">+ Novo Agendamento</button>
-            </div>
         </header>
 
         <div class="cards">
@@ -94,67 +91,6 @@
         </div>
 
     </main>
-
-    <div class="overlay" id="overlay-add-cliente">
-        <div class="modal modal-agendamento">
-            <div class="modal-header">
-                <h1>Novo agendamento</h1>
-                <button class="fechar" id="fechar-modal">
-                    <i class="ti ti-x"></i>
-                </button>
-            </div>
-
-            <form class="form-agendamento">
-                <div class="campo">
-                    <label>Cliente</label>
-                    <input type="text" id="cliente-agendamento" placeholder="Nome da cliente">
-                </div>
-
-                <div class="campo">
-                    <div id="lista-procedimentos"></div>
-                    <button type="button" class="btn-adicionar-procedimento" id="adicionar-procedimento">
-                        Adicionar procedimento
-                    </button>
-                </div>
-
-                <div class="linha-form">
-
-                    <div class="campo">
-                        <label>Data</label>
-                        <input type="date" id="data-agendamento">
-                    </div>
-
-                    <div class="campo">
-                        <label>Horário</label>
-                        <input type="time" id="horario-agendamento">
-                    </div>
-
-                </div>
-
-                <div class="campo">
-                    <label>Valor</label>
-                    <input type="text" id="valor-agendamento" inputmode="decimal" placeholder="R$ 0,00">
-                </div>
-
-                <div class="campo">
-                    <label>Observações</label>
-
-                    <textarea id="observacoes-agendamento" rows="4" placeholder="Digite alguma observação..."></textarea>
-                </div>
-
-                <div class="acoes">
-
-                    <button type="button" class="cancelar">
-                        Cancelar
-                    </button>
-
-                    <button type="submit" class="salvar">
-                        Salvar agendamento
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
 
     <script src="./js/menu.js"></script>
 </body>
